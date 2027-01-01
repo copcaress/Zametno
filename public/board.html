@@ -53,11 +53,11 @@
  <div id="basketEmpty" class="ui-empty"><strong>Пока нет дефектов</strong><p>Закрепите элемент на холсте и добавьте дефект.</p></div>
  <ol id="basketItems" aria-label="Сохранённые дефекты"></ol>
  <div id="basketActions" hidden>
-  <p id="basketConsent" class="ui-hint">Выберите дефекты и проверьте данные. Агент получит ваши описания, схемы, размеры и отдельные свойства стиля. Тексты страницы, значения полей и исходные снимки не передаются. Не указывайте личные данные в описании.</p>
+  <p id="basketConsent" class="ui-hint">Агент получит выбранные описания, схемы, размеры и стили. Тексты приложения, значения полей и снимки не передаются. Не включайте личные данные в описание.</p>
   <button type="button" class="ui-button primary" id="approveDefects">Разрешить передачу</button>
   <button type="button" class="ui-button" data-variant="outline" id="revokeDefects" hidden>Отозвать доступ</button>
   <button type="button" class="ui-button primary" id="copyDefects" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Скопировать запрос</span></button>
-  <p class="ui-hint"><span id="basketInstruction">После разрешения скопируйте запрос и отправьте его агенту. Каждый выбранный дефект можно прочитать один раз в течение двух минут.</span></p>
+  <p class="ui-hint"><span id="basketInstruction">После разрешения скопируйте запрос в чат агента. Доступ на одно чтение каждого дефекта действует 2 минуты.</span></p>
   <label id="basketPrompt" class="ui-field" hidden><span class="ui-label">Запрос для агента</span><textarea readonly id="chatRequest" class="ui-textarea" rows="3"></textarea></label>
  </div>
  <p id="basketStatus" class="ui-hint" role="status"></p>
@@ -81,7 +81,7 @@
    <nav class="ui-tabs" aria-label="Фильтр экранов"><button class="ui-tab" data-mode="all">Все</button><button class="ui-tab" data-mode="phone">Телефоны</button><button class="ui-tab" data-mode="tablet">Планшеты</button><button class="ui-tab" data-mode="web">Веб</button></nav>
    <details id="scenarios" class="board-details" hidden>
     <summary>Сценарии</summary>
-    <p class="ui-hint">Запуск сценария обновит все экраны и остановит синхронизацию.</p>
+    <p class="ui-hint">Запуск сценария обновит все экраны и приостановит синхронизацию.</p>
     <div></div>
    </details>
    <output id="scenarioStatus" class="ui-hint" hidden></output>
@@ -98,7 +98,7 @@
   <div class="zoom-controls"><button id="minus" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Уменьшить">−</button><input id="zoom" class="ui-slider" type="range" min="5" max="200" step="1"><button id="plus" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Увеличить">+</button><button id="fit" class="ui-button" data-variant="outline" data-size="sm">Вписать</button></div>
  </footer>
 </aside>
-<dialog id="consent" class="ui-dialog" aria-labelledby="consentTitle"><h2 id="consentTitle" class="ui-dialog-title">Синхронизировать экраны?</h2><p class="ui-dialog-description">Клики, ввод и прокрутка будут повторяться на экранах, где включена синхронизация, даже скрытых. Это может изменить данные в приложении или отправить несколько запросов. Используйте тестовые данные.</p><p class="ui-hint">Обычная форма отправляется только с исходного экрана. После отправки остальные экраны могут открыть ту же страницу.</p><div class="option-panel"><label class="ui-check form-option"><input id="mirrorForms" type="checkbox"><span>Повторять отправку тестовых форм без перехода на другую страницу</span></label><p class="ui-hint caution">Включайте только для форм, которые не сохраняют данные. Каждый экран может отправить отдельный запрос.</p></div><form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline" value="cancel">Отмена</button><button class="ui-button" value="yes" id="enable">Синхронизировать</button></form></dialog>
+<dialog id="consent" class="ui-dialog" aria-labelledby="consentTitle"><h2 id="consentTitle" class="ui-dialog-title">Синхронизировать экраны?</h2><p class="ui-dialog-description">Клики, ввод и прокрутка повторятся на других участвующих экранах, даже скрытых. Это может изменить данные или отправить несколько запросов. Используйте тестовые данные.</p><p class="ui-hint">Обычная форма отправляется один раз. Остальные экраны могут открыть ту же страницу после отправки.</p><div class="option-panel"><label class="ui-check form-option"><input id="mirrorForms" type="checkbox"><span>Повторять отправку форм без перехода</span></label><p class="ui-hint caution">Только для тестовых форм без записи данных. Каждый экран может отправить отдельный запрос.</p></div><form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline" value="cancel">Отмена</button><button class="ui-button" value="yes" id="enable">Синхронизировать</button></form></dialog>
 <dialog id="paneSync" class="ui-dialog" aria-labelledby="syncTitle"><h2 id="syncTitle" class="ui-dialog-title"></h2>
 <p id="syncTarget" class="ui-dialog-description"></p>
 <p id="syncReason" class="ui-hint caution" hidden></p>

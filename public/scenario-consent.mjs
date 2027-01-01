@@ -8,7 +8,7 @@ export function consent(config,panes,choose,current,observed){
  dialog.id='scenarioReview';dialog.className='ui-dialog';dialog.setAttribute('aria-labelledby','scenarioReviewTitle');
  const title=document.createElement('h2'),description=document.createElement('p'),actions=document.createElement('div');
  title.id='scenarioReviewTitle';title.className='ui-dialog-title';title.textContent='Запустить сценарий через агента?';
- description.className='ui-dialog-description';description.textContent='Сценарий обновит все экраны и остановит синхронизацию. Агент получит право на один запуск.';
+ description.className='ui-dialog-description';description.textContent='Сценарий обновит все экраны и приостановит синхронизацию. Агент получит право на один запуск.';
  actions.className='ui-dialog-actions';approve.className='ui-button';cancel.className='ui-button';cancel.dataset.variant='outline';
  actions.append(approve,cancel);dialog.append(title,description,preview,code,actions);
  document.body.append(dialog);
