@@ -136,7 +136,7 @@ const server=http.createServer(async(req,res)=>{try{
       if(route[2]!=='take'&&req.headers.origin!==origin&&req.headers.origin!==`http://localhost:${port}`)return json(res,403,{error:'Только интерфейс'});
       return json(res,200,await reviewAction(route[1],route[2],await parse(req)));
     }
-    if(p==='/api/demo-board'){await parse(req);return json(res,201,await createBoard({url:budgetDemo.url,project:'Я считаю · демо'}))}
+    if(p==='/api/demo-board'){await parse(req);return json(res,201,await createBoard({url:budgetDemo.url,project:'Демо-проект'}))}
     if(p==='/api/boards')return json(res,201,await createBoard(await parse(req)));
     const board=p.match(/^\/api\/boards\/([a-f0-9]{16})\/(close|reveal|selection|scenario)$/);
     if(board){
@@ -156,7 +156,7 @@ const server=http.createServer(async(req,res)=>{try{
     return json(res,404,{error:'Не найдено'});
   }
   if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
-  if(p==='/api/demo')return json(res,200,{url:budgetDemo.url,project:'Я считаю · демо'});
+  if(p==='/api/demo')return json(res,200,{url:budgetDemo.url,project:'Демо-проект'});
   const board=p.match(/^\/api\/boards\/([a-f0-9]{16})$/);
   if(board)return json(res,200,boardState(board[1]));
   const live=p.match(/^\/api\/live\/([a-f0-9]{16})$/);if(live)return json(res,200,liveInfo(live[1]));
