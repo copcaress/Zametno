@@ -16,16 +16,19 @@ $admins=[System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
 $allowed=@($user.Value,$system.Value,$admins.Value)
 $full=[System.Security.AccessControl.FileSystemRights]::FullControl
 function Item-For([string]$path,[string]$kind) {
- $item=Get-Item -LiteralPath $path -Force
- if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Private state may not be a reparse point' }
- if (($kind -eq 'directory') -ne $item.PSIsContainer) { throw 'Unexpected private state type' }
- return $item
+ $literal=[System.IO.Path]::GetFullPath($path)
+ $attributes=[System.IO.File]::GetAttributes($literal)
+ if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Private state may not be a reparse point' }
+ $isDirectory=($attributes -band [System.IO.FileAttributes]::Directory) -ne 0
+ if (($kind -eq 'directory') -ne $isDirectory) { throw 'Unexpected private state type' }
+ return $literal
 }
 function Check-Path([string]$path,[string]$kind) {
  $script:stage='inspect-path'
  $item=Item-For $path $kind
  $script:stage='read-acl'
- $acl=Get-Acl -LiteralPath $item.FullName
+ if ($kind -eq 'directory') { $acl=[System.IO.Directory]::GetAccessControl($item) }
+ else { $acl=[System.IO.File]::GetAccessControl($item) }
  $owner=$acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
  if ($owner -notin $allowed) { throw 'Private state owner is not trusted' }
  if ($kind -eq 'directory' -and -not $acl.AreAccessRulesProtected) { throw 'Private state directory is not protected from inheritance' }
@@ -43,22 +46,25 @@ function Check-Path([string]$path,[string]$kind) {
 if ($env:ZAMETNO_ACL_PROTECT) {
  $stage='protect-path'
  $item=Item-For $env:ZAMETNO_ACL_PROTECT 'directory'
- $acl=Get-Acl -LiteralPath $item.FullName
+ $acl=[System.IO.Directory]::GetAccessControl($item)
  if ($acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -notin $allowed) { throw 'Private state owner is not trusted' }
  # Replace only the DACL on the existing descriptor, preserving ownership and auditing metadata.
  $stage='prepare-dacl'
- $sddl='D:P'+(($allowed | Select-Object -Unique | ForEach-Object { '(A;OICI;FA;;;'+$_+')' }) -join '')
+ $sddl='D:P'
+ foreach ($principal in $allowed) { $sddl+='(A;OICI;FA;;;'+$principal+')' }
  $acl.SetSecurityDescriptorSddlForm($sddl,[System.Security.AccessControl.AccessControlSections]::Access)
  $stage='write-dacl'
- Set-Acl -LiteralPath $item.FullName -AclObject $acl
- Check-Path $item.FullName 'directory'
+ [System.IO.Directory]::SetAccessControl($item,$acl)
+ Check-Path $item 'directory'
 }
-# Windows PowerShell 5.1 and newer pwsh differ in enumeration of an
-# empty JSON array. Protection-only calls do not need a path loop.
-if ($env:ZAMETNO_ACL_ITEMS -and $env:ZAMETNO_ACL_ITEMS -ne '[]') {
- foreach ($entry in @(ConvertFrom-Json -InputObject $env:ZAMETNO_ACL_ITEMS)) {
-  if (-not $entry.path -or $entry.kind -notin @('file','directory')) { throw 'Invalid private state check' }
-  Check-Path $entry.path $entry.kind
+# No module loading or PowerShell cmdlets: the wrapper uses Windows PowerShell
+# on .NET Framework, even when inherited PSModulePath belongs to PowerShell 7.
+if ($env:ZAMETNO_ACL_ITEMS) {
+ foreach ($entry in $env:ZAMETNO_ACL_ITEMS.Split(';')) {
+  $parts=$entry.Split(':')
+  if ($parts.Length -ne 2 -or $parts[0] -notin @('file','directory')) { throw 'Invalid private state check' }
+  $literal=[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($parts[1]))
+  Check-Path $literal $parts[0]
  }
 }
 } catch {
@@ -71,7 +77,7 @@ async function windowsAcl(items,protect=''){
  const powershell=join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
  try{
   await exec(powershell,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',encoded],{
-   env:{...process.env,ZAMETNO_ACL_ITEMS:JSON.stringify(items.map(item=>({...item,path:resolve(item.path)}))),ZAMETNO_ACL_PROTECT:protect?resolve(protect):''},
+   env:{...process.env,ZAMETNO_ACL_ITEMS:items.map(item=>item.kind+':'+Buffer.from(resolve(item.path),'utf8').toString('base64')).join(';'),ZAMETNO_ACL_PROTECT:protect?resolve(protect):''},
    timeout:15000,maxBuffer:16384,windowsHide:true
   });
  }catch(error){
