@@ -7,13 +7,13 @@
     <img alt="macOS" src="https://img.shields.io/badge/macOS-111827?style=flat-square">
     <img alt="Node.js-22%2B" src="https://img.shields.io/badge/Node.js-22%2B-43853d?style=flat-square">
     <img alt="Codex-MCP" src="https://img.shields.io/badge/Codex-MCP-475569?style=flat-square">
-    <img alt="Candidate-0.9.0--rc.2" src="https://img.shields.io/badge/Candidate-0.9.0--rc.2-0f766e?style=flat-square">
+    <img alt="Candidate-0.9.0--rc.3" src="https://img.shields.io/badge/Candidate-0.9.0--rc.3-0f766e?style=flat-square">
   </p>
 </div>
 
 Zametno — локальный стенд для проверки сайтов. Сравните страницы на ширинах телефона, планшета и компьютера, повторите действие во всех окнах и передайте измерения агенту Codex через MCP.
 
-## Установка через агента (кандидат 0.9.0-rc.2)
+## Установка через агента (кандидат 0.9.0-rc.3)
 
 Откройте проект в Codex, передайте агенту доверенный пакет Zametno и SHA-256 его манифеста. После вашего согласия установщик добавит собственную среду Node и зарегистрирует плагин. Откройте новый чат в проекте и напишите **«Запусти Zametno»**. Агент найдёт локальное приложение, проверит dev-сервер и откроет живую доску, сообщив фактическое число загрузившихся экранов.
 
