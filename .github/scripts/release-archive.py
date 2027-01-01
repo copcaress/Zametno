@@ -106,6 +106,33 @@ def stream_sha256(stream):
         digest.update(data)
 
 
+def export_source(archive, source, commit):
+    """Extract exact git archive names through Unicode-native paths on every OS."""
+    if not source.is_dir() or any(source.iterdir()):
+        raise ValueError('Source destination must be a fresh empty directory')
+    with tarfile.open(archive, 'r:') as tar:
+        if tar.pax_headers.get('comment') != commit:
+            raise ValueError('Git archive commit comment does not match candidate SHA')
+        seen = set()
+        for member in tar.getmembers():
+            path = clean_name(member.name)
+            key = path.as_posix().casefold()
+            if not path.parts or key in seen or any('roadmap' in x.casefold() for x in path.parts) or not (member.isdir() or member.isfile()):
+                raise ValueError(f'Unexpected source archive member: {member.name}')
+            seen.add(key)
+        for member in tar.getmembers():
+            path = source.joinpath(*clean_name(member.name).parts)
+            if member.isdir():
+                path.mkdir(parents=True, exist_ok=True)
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with tar.extractfile(member) as original, path.open('xb') as current:
+                    shutil.copyfileobj(original, current)
+                if os.name != 'nt':
+                    path.chmod(0o755 if member.mode & 0o111 else 0o644)
+    verify_source(archive, source, commit)
+
+
 def verify_source(archive, source, commit):
     """The exported checkout is byte-for-byte its immutable git archive.
     Only runner-installed node_modules is outside the tracked source set.
@@ -160,9 +187,15 @@ if __name__ == '__main__':
     verify.add_argument('archive', type=Path)
     verify.add_argument('source', type=Path)
     verify.add_argument('commit')
+    export = sub.add_parser('export-source')
+    export.add_argument('archive', type=Path)
+    export.add_argument('source', type=Path)
+    export.add_argument('commit')
     a = ap.parse_args()
     if a.command == 'verify-source':
         verify_source(a.archive, a.source, a.commit)
+    elif a.command == 'export-source':
+        export_source(a.archive, a.source, a.commit)
     elif a.command == 'pack':
         pack(a.bundle, a.archive, a.epoch)
     else:

@@ -79,12 +79,18 @@ function extractWindowsRuntime(archive,root,target,license){
   // entries after the archive hash was checked; never extract supplied paths.
   const powershell=join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
   const script=`$ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+[void][System.Reflection.Assembly]::Load('System.IO.Compression.FileSystem, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089')
 $zip=[System.IO.Compression.ZipFile]::OpenRead($env:ZAMETNO_ARCHIVE)
 function Extract-Member([string]$name,[string]$destination) {
- $entries=@($zip.Entries | Where-Object { $_.FullName -ceq $name })
- if ($entries.Count -ne 1) { throw 'Official archive member missing or duplicated' }
- [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0],$destination,$false)
+ $entry=$null
+ foreach ($candidate in $zip.Entries) {
+  if ($candidate.FullName -ceq $name) {
+   if ($null -ne $entry) { throw 'Official archive member duplicated' }
+   $entry=$candidate
+  }
+ }
+ if ($null -eq $entry) { throw 'Official archive member missing' }
+ [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$destination,$false)
 }
 try {
  Extract-Member ($env:ZAMETNO_ARCHIVE_ROOT+'/node.exe') $env:ZAMETNO_EXTRACT_NODE

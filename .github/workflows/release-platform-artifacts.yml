@@ -68,8 +68,9 @@ jobs:
           New-Item -ItemType Directory -Path $source -Force | Out-Null
           git -C candidate-checkout archive --format=tar --output=$tar $env:SOURCE_SHA
           if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
-          tar -xf $tar -C $source
-          if ($LASTEXITCODE -ne 0) { throw 'Source extraction failed' }
+          $python = if ($IsWindows) { 'python' } else { 'python3' }
+          & $python orchestration/.github/scripts/release-archive.py export-source $tar $source $env:SOURCE_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Source extraction or validation failed' }
           "ZAM_RELEASE_SOURCE=$source" >> $env:GITHUB_ENV
           "ZAM_RELEASE_TAR=$tar" >> $env:GITHUB_ENV
           "ZAM_RELEASE_EPOCH=$epoch" >> $env:GITHUB_ENV
