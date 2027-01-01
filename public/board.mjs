@@ -306,39 +306,42 @@ function gestures(target,p,signal){
  target.addEventListener('gestureend',()=>gesture=null,options);
 }
 gestures(surface);
-let pan,space=false,shift=false,hand=false;
+let pan,space=false;
 function cursor(instant=false){
  const tools=$('.mode-tools');
  if(instant){
    tools.classList.add('instant');
    requestAnimationFrame(()=>requestAnimationFrame(()=>tools.classList.remove('instant')));
  }
- surface.classList.toggle('hand',space||hand);
- surface.classList.toggle('shift-pan',shift);
+ surface.classList.toggle('space-pan',space);
  surface.classList.toggle('dragging',!!pan);
- const isHand=space||shift||hand;
- $('#hand').setAttribute('aria-pressed',String(isHand));
- $('#inspect').setAttribute('aria-pressed',String(inspecting&&!isHand));
- $('#pointer').setAttribute('aria-pressed',String(!inspecting&&!isHand));
+ // A temporary Space gesture isn't a tool change. The active tool, tooltip
+ // and accessible pressed state remain stable until an actual tool selection.
+ $('#inspect').setAttribute('aria-pressed',String(inspecting));
+ $('#pointer').setAttribute('aria-pressed',String(!inspecting));
+}
+function releaseSpace(){
+ if(!space)return;
+ space=false;cursor(true);
 }
 function setMode(mode,instant=false){
  if(transfer.isEditing()){transfer.warnEditing();return}
+ releaseSpace();
  if(inspecting&&mode!=='inspect')inspectMode(false);
  if(mode==='inspect'&&!inspecting)inspectMode(true);
- hand=mode==='hand';cursor(instant);
+ cursor(instant);
 }
-$('#hand').onclick=()=>setMode(hand?'pointer':'hand');
 $('#pointer').onclick=()=>setMode('pointer');
 function editable(target){
- return target?.isContentEditable||!!target?.closest?.('input,textarea,select,[contenteditable=true]');
+ return target?.isContentEditable||!!target?.closest?.('input,textarea,select,[contenteditable=true],[role=textbox],[role=combobox],[role=searchbox],[role=spinbutton]');
 }
 function escapeBoard(e){
  if(document.querySelector('dialog[open]'))return false;
+ if(space){releaseSpace();return true}
  if(inspecting){
    if(!transfer.cancelDraft()){inspectMode(false);cursor(true)}
    return true;
  }
- if(hand){setMode('pointer',true);return true}
  if(focus||comparing){grid();return true}
  if(active||picked.size||selected){clearSelection();surface.focus({preventScroll:true});return true}
  return false;
@@ -346,25 +349,31 @@ function escapeBoard(e){
 function shortcuts(doc,signal){
  const embedded=doc!==document;
  doc.addEventListener('keydown',e=>{
-   if(e.key==='Shift'&&!e.target.closest?.('dialog')&&!document.querySelector('dialog[open]')){
-     shift=true;cursor(true);return;
-   }
    if(e.target.closest?.('#scenarios'))return;
    if(e.isTrusted&&e.key==='Escape'&&!embedded&&escapeBoard(e)){
      e.preventDefault();e.stopImmediatePropagation();return;
    }
-   if(!embedded&&!e.isComposing&&!e.repeat&&!editable(e.target)&&!document.querySelector('dialog[open]')){
+   if(e.isTrusted&&!embedded&&!e.isComposing&&!e.repeat&&!editable(e.target)&&!document.querySelector('dialog[open]')){
      const key=e.key.toLowerCase();
      if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&key==='z'&&undoCanvas()){
        e.preventDefault();e.stopImmediatePropagation();return;
      }
-     if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(key==='v'||key==='h')){
-       e.preventDefault();e.stopImmediatePropagation();setMode(key==='v'?'pointer':'hand',true);return;
+     if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&key==='v'){
+       e.preventDefault();e.stopImmediatePropagation();setMode('pointer',true);return;
      }
    }
-   if(e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||editable(e.target)||
-     e.target.closest?.('input,textarea,select,button,summary,[role=button],dialog'))return;
-   e.preventDefault();e.stopImmediatePropagation();space=true;cursor(true);
+   if(e.code!=='Space'||!e.isTrusted||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||
+      editable(e.target)||document.querySelector('dialog[open]'))return;
+   // Canvas titles act like selected objects; Space on them temporarily pans.
+   // Native app/toolbar buttons and interactive controls retain their keyboard
+   // semantics, including actual input of spaces. Shift+Space remains multi-select.
+   const canvasTitle=!embedded&&e.target.matches?.('article>button');
+   if(!canvasTitle&&e.target.closest?.('button,a,summary,[role=button],[role=checkbox],[role=switch],[role=radio],[role=slider],[role=option],[role=menuitem],dialog,[role=dialog]'))return;
+   if(embedded&&doc.querySelector('dialog[open],[role=dialog][aria-modal=true]'))return;
+   // If a blur released an earlier hold, a repeated event cannot re-arm it.
+   if(e.repeat&&!space)return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(!space){space=true;cursor(true)}
  },{capture:true,signal});
  // Let the embedded app handle Escape first. Never capture from an editable
  // element, control or open app dialog, or a mirrored/synthetic keyboard event.
@@ -374,18 +383,21 @@ function shortcuts(doc,signal){
       escapeBoard(e))e.preventDefault();
  },{signal});
  doc.addEventListener('keyup',e=>{
-   if(e.key==='Shift'){shift=false;cursor(true)}
-   if(e.code==='Space'&&space){e.preventDefault();e.stopImmediatePropagation();space=false;cursor(true)}
+   if(e.code==='Space'&&space){e.preventDefault();e.stopImmediatePropagation();releaseSpace()}
  },{capture:true,signal});
+ doc.addEventListener('focusin',e=>{if(editable(e.target))releaseSpace()},{capture:true,signal});
+ // Reloading a held iframe or tab focus loss must never strand a gesture.
+ if(embedded)signal?.addEventListener('abort',releaseSpace,{once:true});
 }
 shortcuts(document);
 surface.addEventListener('pointerdown',e=>{
  if(pan||e.button>1)return;
  e.preventDefault();
  const target=e.target.closest('button')||surface;
- const pane=!focus&&!comparing&&!space&&!hand&&e.button===0&&panes.find(p=>p.title===target);
+ const temporary=space||e.button===1;
+ const pane=!focus&&!comparing&&!temporary&&panes.find(p=>p.title===target);
  target.setPointerCapture(e.pointerId);
- pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:offsetX,top:offsetY,target,pane,moved:false,before:pane?offsetsBefore(picked.has(pane)?[...picked]:[pane]):null};
+ pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:offsetX,top:offsetY,target,pane,temporary,moved:false,before:pane?offsetsBefore(picked.has(pane)?[...picked]:[pane]):null};
  cursor();
 });
 surface.addEventListener('pointermove',e=>{
@@ -410,14 +422,20 @@ function endPan(e){
  }
  if(pan.moved&&pan.before&&e.type!=='pointercancel'){const before=pan.before;recordUndo(()=>restoreOffsets(before))}
  else if(pan.moved&&pan.before)restoreOffsets(pan.before);
- else if(!pan.moved&&pan.target===surface&&e.type==='pointerup'&&!hand&&!space&&!focus&&!comparing)clearSelection();
+ else if(!pan.moved&&pan.target===surface&&e.type==='pointerup'&&!pan.temporary&&!focus&&!comparing){
+   if(clearSelection())surface.focus({preventScroll:true});
+ }
  pan=null;cursor();
 }
 for(const name of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(name,endPan);
-window.addEventListener('blur',()=>{
- if(pan?.moved&&pan.before)restoreOffsets(pan.before);
- space=false;shift=false;pan=null;cursor();
-});
+function cancelPan(){
+ const previous=pan;pan=null;
+ if(previous?.moved&&previous.before)restoreOffsets(previous.before);
+ if(previous?.target.hasPointerCapture?.(previous.id))previous.target.releasePointerCapture(previous.id);
+ space=false;cursor();
+}
+window.addEventListener('blur',cancelPan);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPan()});
 $('#zoom').oninput=e=>zoom(e.target.value/100);
 $('#plus').onclick=()=>zoom(scale+.1);
 $('#minus').onclick=()=>zoom(scale-.1);
@@ -1071,7 +1089,7 @@ function inspectMode(on){
  inspectButton.setAttribute('aria-pressed',String(on));
  readout.hidden=!on;$('#queue').hidden=$('#share').hidden=true;transfer.pin();
  surface.classList.toggle('inspecting',on);
- if(on)hand=false;cursor()
+ cursor()
  for(const p of panes){
    p.frame.inert=on;
    p.shield.replaceChildren();

@@ -70,13 +70,13 @@ for(const engine of [chromium,webkit])test(engine.name()+' layer boundaries, sel
    t.diagnostic('drift '+drift.toFixed(2)+'px');
    assert(drift<2);
  }
- await page.click('#hand');
+ await page.locator('#canvas').focus();await page.keyboard.down('Space');
  const before=await frame.boundingBox();
  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+210,y+120,{steps:6});await page.mouse.up();
  const after=await frame.boundingBox();
  assert(Math.abs(after.x-before.x-210)<1&&Math.abs(after.y-before.y-120)<1);
  assert.equal(await page.evaluate(()=>getSelection().toString()+frames[0].getSelection().toString()),'');
- await page.click('#hand');await page.click('#fit');
+ await page.keyboard.up('Space');await page.click('#fit');
  assert.match(await primary.innerText(),/360 × 800/);
  const other=await page.locator('iframe').nth(1).boundingBox();
  await page.mouse.click(other.x+15,other.y+20);

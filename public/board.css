@@ -231,10 +231,11 @@ body:not(.wide) #comparison{right:calc(var(--rail) + 12px)}
 #scenarioReview{max-width:min(42rem,92vw)}
 #scenarioReview pre{max-height:55vh}
 #scenarioReview output{overflow-wrap:anywhere;user-select:text;display:block;margin:var(--space-2) 0}
-#canvas.hand iframe,#canvas.hand article button,#canvas.dragging iframe{pointer-events:none}
+#canvas.space-pan iframe,#canvas.space-pan article button,#canvas.dragging iframe{pointer-events:none}
+#canvas.space-pan,#canvas.space-pan main,#canvas.space-pan article{cursor:grab}
 #canvas.dragging,#canvas.dragging *{cursor:grabbing}
 .probe{display:none;position:absolute;transform-origin:top left;overflow:hidden;cursor:crosshair;z-index:3}
-.inspecting:not(.hand):not(.dragging) .probe{display:block}
+.inspecting:not(.space-pan):not(.dragging) .probe{display:block}
 .inspecting .mark{visibility:hidden}
 .probe>div{pointer-events:none;position:absolute;outline:3px solid var(--success);background:color-mix(in srgb,var(--success) 16%,transparent);outline-offset:-3px}
 .probe .probe-parent{outline:2px dashed var(--warning);background:none}
@@ -242,10 +243,8 @@ body:not(.wide) #comparison{right:calc(var(--rail) + 12px)}
 .resize{position:absolute;width:10px;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
 .resize::before{content:'';width:3px;height:min(36px,80%);background:var(--muted-foreground);border-radius:4px}
 .resize:hover::before,.resize:focus::before{background:var(--ring)}
-.hand .resize,.resizing iframe,.resizing .probe{pointer-events:none}
+.space-pan .resize,.resizing iframe,.resizing .probe{pointer-events:none}
 #canvas.resizing,#canvas.resizing *{cursor:ew-resize}
-#canvas.shift-pan iframe,#canvas.shift-pan .probe{pointer-events:none}
-#canvas.shift-pan article{cursor:grab}
 @media(min-width:1100px){article>button{font-size:12px}}
 @media(max-width:1100px){.board-toolbar{gap:var(--space-2);padding-inline:var(--space-3)}.board-identity{gap:var(--space-2)}.project{padding-left:var(--space-2)}.board-tools{gap:var(--space-1)}.tool-group+.tool-group{padding-left:var(--space-1)}.tool-label{display:none}.board-context:has(>button:not([hidden])){padding-left:var(--space-1)}}
 @media(max-width:740px){.board-toolbar{flex-wrap:wrap;justify-content:space-between;gap:var(--space-1);padding:var(--space-2)}.board-identity{flex:1 0 100%;max-width:100%}.board-tools{flex:1 1 auto;min-width:0;justify-content:space-between}.board-context:has(>button:not([hidden])){border:0;padding:0}.tool-group+.tool-group{border:0;padding:0}.board-tools .ui-button{min-width:32px;padding-inline:5px}}
@@ -293,13 +292,12 @@ body.wide .board-tools{left:50%;max-width:calc(100vw - 16px)}
 .mode-tools .ui-button[aria-pressed=true]{color:var(--primary-foreground);border-color:transparent}
 @media(hover:hover) and (pointer:fine){.mode-tools .ui-button:not([aria-pressed=true]):hover{background:var(--muted)!important}}
 .mode-pill{position:absolute;top:50%;left:0;width:38px;height:38px;margin-top:-19px;border-radius:10px;background:var(--primary);pointer-events:none;transform:translateX(0);transition:transform 170ms cubic-bezier(.22,.82,.22,1),width 170ms cubic-bezier(.22,.82,.22,1)}
-.mode-tools:has(#hand[aria-pressed=true]) .mode-pill{transform:translateX(42px)}
-.mode-tools:has(#inspect[aria-pressed=true]) .mode-pill{transform:translateX(84px)}
+.mode-tools:has(#inspect[aria-pressed=true]) .mode-pill{transform:translateX(42px)}
 .mode-tools.instant .mode-pill{transition:none}
 #canvas{bottom:var(--dock-space)}
 #canvas:focus{outline:none}
-#canvas:not(.hand):not(.dragging){cursor:default}
-#canvas:not(.hand):not(.dragging) main{cursor:default}
+#canvas:not(.space-pan):not(.dragging){cursor:default}
+#canvas:not(.space-pan):not(.dragging) main{cursor:default}
 #inspection:not(.above),#comparison{bottom:calc(var(--dock-space) + 10px)}
 article>iframe,article>.probe{border-radius:0 0 var(--radius-sm) var(--radius-sm)}
 article.highlight,article.picked{outline:2px solid var(--ring);outline-offset:2px}
@@ -325,8 +323,7 @@ article.selected:not(.picked):not(.highlight){outline:none}
  .board-tools .tool-group+.tool-group{padding-left:2px}
  .board-tools .ui-button svg{width:16px;height:16px}
  .mode-pill{width:34px;height:34px;margin-top:-17px;border-radius:8px}
- .mode-tools:has(#hand[aria-pressed=true]) .mode-pill{transform:translateX(35px)}
- .mode-tools:has(#inspect[aria-pressed=true]) .mode-pill{transform:translateX(70px)}
+ .mode-tools:has(#inspect[aria-pressed=true]) .mode-pill{transform:translateX(35px)}
  body:not(.wide) #inspection:not(.above),body:not(.wide) #comparison{bottom:calc(var(--drawer) + var(--dock-space) + 5px)}
  #all{font-size:11px}
 }
@@ -334,10 +331,9 @@ article.selected:not(.picked):not(.highlight){outline:none}
  .board-tools .ui-button,.board-tools .ui-button[data-size=icon]{min-height:44px;height:44px}
  .mode-pill{height:44px;margin-top:-22px}
 }
-@media(min-width:382px) and (max-width:740px) and (pointer:coarse){
+@media(max-width:740px) and (pointer:coarse){
  .board-tools .ui-button,.board-tools .ui-button[data-size=icon]{min-width:44px;width:44px}
  .mode-pill{width:44px}
- .mode-tools:has(#hand[aria-pressed=true]) .mode-pill{transform:translateX(45px)}
- .mode-tools:has(#inspect[aria-pressed=true]) .mode-pill{transform:translateX(90px)}
+ .mode-tools:has(#inspect[aria-pressed=true]) .mode-pill{transform:translateX(45px)}
 }
 @media(prefers-reduced-motion:reduce){.mode-pill{transition:none}}

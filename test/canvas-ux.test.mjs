@@ -28,8 +28,11 @@ for(const engine of [chromium,webkit])test(engine.name()+' dock, canvas navigati
  await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'true');assert.equal(await page.locator('#catalog .top #sidebar').count(),1);assert.deepEqual(await toggle.boundingBox(),toggleBefore);
  await page.locator('#canvas').focus();
  assert.equal((await state()).mode,'pointer');
- await key('h');assert.equal((await state()).mode,'hand');await key('v');assert.equal((await state()).mode,'pointer');
- await page.keyboard.down('Space');assert.equal((await state()).mode,'hand');await page.keyboard.up('Space');assert.equal((await state()).mode,'pointer');
+ assert.equal(await page.locator('#hand').count(),0);
+ await key('h');assert.equal((await state()).mode,'pointer');await key('v');assert.equal((await state()).mode,'pointer');
+ await page.keyboard.down('Space');assert.equal((await state()).mode,'pointer');
+ assert(await page.locator('#canvas').evaluate(el=>el.classList.contains('space-pan')));
+ await page.keyboard.up('Space');assert(!(await page.locator('#canvas').evaluate(el=>el.classList.contains('space-pan'))));
  await title.click();assert.equal((await state()).selected,1);assert.equal((await state()).current,1);
  await page.mouse.click(canvas.x+3,canvas.y+3);assert.equal((await state()).selected,0);assert.equal((await state()).current,0);
  await title.click();await key('Escape');assert.equal((await state()).selected,0);

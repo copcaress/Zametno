@@ -80,8 +80,8 @@ for(const engine of [chromium,webkit])test(engine.name()+' toolbar tooltip delay
  await page.keyboard.press('Escape');assert.equal((await state()).visible,false);assert.equal((await state()).owners,0);
  await page.waitForTimeout(320);assert.equal((await state()).visible,false,'Escape must not reopen under a stationary pointer');
  // Keyboard focus is instant and does not inherit pointer timers.
- await page.keyboard.press('Tab');await page.locator('#hand').focus();
- await page.waitForFunction(()=>document.querySelector('#hand').getAttribute('aria-describedby')?.includes('toolTip'));
+ await page.keyboard.press('Tab');await page.locator('#pointer').focus();
+ await page.waitForFunction(()=>document.querySelector('#pointer').getAttribute('aria-describedby')?.includes('toolTip'));
  assert.equal((await state()).instant,true);assert.equal((await state()).duration,0);
  await page.keyboard.press('Tab');
  // WebKit's native full keyboard access setting may skip button tab stops;
@@ -89,7 +89,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' toolbar tooltip delay
  await page.locator('#inspect').focus();
  assert.equal((await state()).owner,'inspect');assert.equal((await state()).duration,0);
  await page.locator('#fit').focus();await waitClosed();assert.equal((await state()).owners,0);
- await page.hover('#hand');await waitOpen();await page.mouse.down();assert.equal((await state()).visible,false);await page.mouse.up();
+ await page.hover('#pointer');await waitOpen();await page.mouse.down();assert.equal((await state()).visible,false);await page.mouse.up();
  await page.waitForTimeout(300);assert.equal((await state()).visible,false,'pointer focus must not reopen tooltip');
  // Clamp long tooltip at the right edge of a narrow viewport.
  await page.setViewportSize({width:320,height:740});await page.mouse.move(4,300);await page.waitForTimeout(200);await page.hover('#sidebar');await waitOpen();
@@ -99,7 +99,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' toolbar tooltip delay
  await page.waitForFunction(()=>!document.querySelector('#toolTip').classList.contains('visible'));
  assert.equal((await state()).owners,0,'navigation clears active ownership');
  const touch=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
- await touch.goto(board.dashboard);await touch.locator('#toolTip').waitFor({state:'attached'});await touch.tap('#hand');await touch.waitForTimeout(350);
+ await touch.goto(board.dashboard);await touch.locator('#toolTip').waitFor({state:'attached'});await touch.tap('#pointer');await touch.waitForTimeout(350);
  assert.equal(await touch.locator('#toolTip.visible').count(),0);assert.equal(await touch.locator('[aria-describedby~="toolTip"]').count(),0);
  assert.deepEqual(errors,[]);
  t.diagnostic(`cold ${cold.toFixed(1)} ms, warm ${warm.toFixed(1)} ms; initial/close 125 ms CSS, warm 0 ms; gap, Escape, keyboard, touch and narrow viewport PASS`);
