@@ -56,7 +56,7 @@ function workspaceMotion(change,enabled=true){
  const previousOpacity=aside.hidden&&!wasLeaving?0:Number(getComputedStyle(aside).opacity);
  const previousPanelTransform=aside.hidden&&!wasLeaving?'none':getComputedStyle(aside).transform;
  const beforeDock=dock.getBoundingClientRect();
- const before=new Map(panes.filter(p=>p.tile&&!p.tile.inert&&!p.tile.classList.contains('off')).map(p=>[p,p.tile.getBoundingClientRect()]));
+ const before=new Map(panes.filter(p=>p.tile&&!p.tile.inert&&!p.tile.classList.contains('off')).map(p=>[p,{tile:p.tile.getBoundingClientRect(),frame:p.frame.getBoundingClientRect(),handle:p.handle.getBoundingClientRect()}]));
  stopWorkspaceMotion();change();
  const isOpen=!aside.hidden,newSection=diagnostics.hidden?catalog:diagnostics;
  const afterDock=dock.getBoundingClientRect(),dx=beforeDock.x-afterDock.x,dy=beforeDock.y-afterDock.y;
@@ -87,12 +87,28 @@ function workspaceMotion(change,enabled=true){
  // snapshot intact; only the composited presentation of a surviving tile moves.
  for(const p of panes){
    if(!p.tile||p.tile.inert||p.tile.classList.contains('off'))continue;
-   const old=before.get(p),next=p.tile.getBoundingClientRect();
-   if(!old){playWorkspaceMotion(p.tile,[{opacity:.6},{opacity:1}],130);continue}
+   const prior=before.get(p),old=prior?.tile,next=p.tile.getBoundingClientRect();
+   if(!old){
+     for(const el of [p.tile,p.handle])playWorkspaceMotion(el,[{opacity:.6},{opacity:1}],130);
+     continue;
+   }
    if(!next.width||!next.height||!old.width||!old.height)continue;
-   const x=old.x-next.x,y=old.y-next.y,sx=old.width/next.width,sy=old.height/next.height;
+   const finalFrame=p.frame.getBoundingClientRect(),oldFrame=prior.frame;
+   // Align the device viewport rather than the article's fixed 24px title bar;
+   // title padding/rounding would otherwise detach the sibling resize handle.
+   const frameReady=finalFrame.width&&finalFrame.height&&oldFrame.width&&oldFrame.height;
+   const sx=frameReady?oldFrame.width/finalFrame.width:old.width/next.width;
+   const sy=frameReady?oldFrame.height/finalFrame.height:old.height/next.height;
+   const x=frameReady?oldFrame.x-next.x-(finalFrame.x-next.x)*sx:old.x-next.x;
+   const y=frameReady?oldFrame.y-next.y-(finalFrame.y-next.y)*sy:old.y-next.y;
    if(Math.abs(x)+Math.abs(y)+Math.abs(sx-1)*100+Math.abs(sy-1)*100<1)continue;
    playWorkspaceMotion(p.tile,[{transformOrigin:'top left',transform:`translate(${x}px,${y}px) scale(${sx},${sy})`},{transformOrigin:'top left',transform:'none'}],180);
+   // The resize control is a sibling, not inside the transformed tile. Start
+   // from its own actual presentation rect so reversal cannot strand the bar.
+   const handle=p.handle.getBoundingClientRect(),previous=prior.handle;
+   if(handle.width&&handle.height&&previous.width&&previous.height){
+     playWorkspaceMotion(p.handle,[{transformOrigin:'top left',transform:`translate(${previous.x-handle.x}px,${previous.y-handle.y}px) scaleY(${previous.height/handle.height})`},{transformOrigin:'top left',transform:'none'}],180);
+   }
  }
 }
 
@@ -353,7 +369,7 @@ function zoom(value,x=surface.clientWidth/2,y=surface.clientHeight/2,pane){
 }
 function point(e,p){
  const b=surface.getBoundingClientRect(),r=p?.frame.getBoundingClientRect();
- return [(r?r.x+e.clientX*scale:e.clientX)-b.x,(r?r.y+e.clientY*scale:e.clientY)-b.y];
+ return [(r?r.x+e.clientX*r.width/p.width:e.clientX)-b.x,(r?r.y+e.clientY*r.height/p.height:e.clientY)-b.y];
 }
 function gestures(target,p,signal){
  const options={capture:true,passive:false,signal};
@@ -362,11 +378,12 @@ function gestures(target,p,signal){
    if((p||e.target.closest?.('.probe'))&&!e.ctrlKey&&!e.metaKey)return;
    e.preventDefault();
    if(gesture)return;
+   stopWorkspaceMotion();
    const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?surface.clientHeight:1);
    zoom(scale*Math.exp(-delta*.004),...point(e,p),p);
  },options);
  target.addEventListener('gesturestart',e=>{
-   e.preventDefault();gesture={scale,point:point(e,p)};
+   e.preventDefault();stopWorkspaceMotion();gesture={scale,point:point(e,p)};
  },options);
  target.addEventListener('gesturechange',e=>{
    if(!gesture)return;
@@ -461,6 +478,7 @@ function shortcuts(doc,signal){
 shortcuts(document);
 surface.addEventListener('pointerdown',e=>{
  if(pan||e.button>1)return;
+ stopWorkspaceMotion();
  e.preventDefault();
  const target=e.target.closest('button')||surface;
  const temporary=space||e.button===1;
@@ -1125,7 +1143,7 @@ function refreshProbe(){
    const details=lines.join('\n');
    if($('#probeText').textContent!==details)$('#probeText').textContent=details;
    const bounds=p.frame.getBoundingClientRect();
-   readout.classList.toggle('above',bounds.y+(r.y+r.height/2)*scale>innerHeight/2);
+   readout.classList.toggle('above',bounds.y+(r.y+r.height/2)*bounds.height/p.height>innerHeight/2);
  });
 }
 function addFindingDefect(e,p,f,feedback){
@@ -1173,7 +1191,7 @@ function mountShield(p){
  p.tile.append(shield);
  function hit(e){
    const b=shield.getBoundingClientRect();
-   return p.doc?.elementFromPoint((e.clientX-b.x)/scale,(e.clientY-b.y)/scale);
+   return b.width&&b.height?p.doc?.elementFromPoint((e.clientX-b.x)*p.width/b.width,(e.clientY-b.y)*p.height/b.height):null;
  }
  function pick(e,toggle){
    if(transfer.isEditing()){if(toggle)transfer.warnEditing();return}
@@ -1250,6 +1268,7 @@ function mountResize(p,button){
  handle.onpointerdown=e=>{
    e.stopPropagation();
    if(e.button!==0||drag||!e.isPrimary)return;
+   stopWorkspaceMotion();
    e.preventDefault();handle.focus({preventScroll:true});handle.setPointerCapture(e.pointerId);
    if(!focus&&!comparing){picked.clear();selected=null;activate(p.id);position()}
    drag={id:e.pointerId,start:e.clientX,width:p.width,scale,x:p.box.bounds.x+offsetX,y:p.box.bounds.y+offsetY};
