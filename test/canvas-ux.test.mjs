@@ -22,10 +22,10 @@ for(const engine of [chromium,webkit])test(engine.name()+' dock, canvas navigati
  const state=()=>page.evaluate(()=>({selected:document.querySelectorAll('article.picked').length,current:document.querySelectorAll('.row.current').length,visible:document.querySelectorAll('article:not(.off)').length,mode:document.querySelector('.mode-tools button[aria-pressed=true]')?.id,transform:document.querySelector('main').style.transform,width:document.querySelector('iframe').width}));
  const dock=await page.locator('.board-tools').boundingBox(),canvas=await page.locator('#canvas').boundingBox();
  assert(dock.y>800&&dock.y>=canvas.y+canvas.height);
- const toggle=page.locator('#sidebar'),toggleBefore=await toggle.boundingBox();
- assert(toggleBefore.y<56&&toggleBefore.x+toggleBefore.width>1400);assert.equal(await page.locator('.board-tools #sidebar').count(),0);
- await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'false');assert.deepEqual(await toggle.boundingBox(),toggleBefore);
- await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'true');assert.deepEqual(await toggle.boundingBox(),toggleBefore);
+ const toggle=page.locator('#sidebar'),toggleBefore=await toggle.boundingBox(),rail=await page.locator('aside').boundingBox();
+ assert(toggleBefore.y>=rail.y&&toggleBefore.x>=rail.x&&toggleBefore.x+toggleBefore.width<=rail.x+rail.width);assert.equal(await page.locator('#catalog .top #sidebar').count(),1);assert.equal(await page.locator('.board-tools #sidebar').count(),0);
+ await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'false');assert(await page.locator('#collapsedPanel').isVisible());assert.equal(await page.locator('#collapsedPanel #sidebar').count(),1);assert.match(await toggle.innerText(),/Экраны/);
+ await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'true');assert.equal(await page.locator('#catalog .top #sidebar').count(),1);assert.deepEqual(await toggle.boundingBox(),toggleBefore);
  await page.locator('#canvas').focus();
  assert.equal((await state()).mode,'pointer');
  await key('h');assert.equal((await state()).mode,'hand');await key('v');assert.equal((await state()).mode,'pointer');
@@ -70,10 +70,10 @@ for(const engine of [chromium,webkit])test(engine.name()+' dock, canvas navigati
  const touch=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
  await touch.goto(board.dashboard);await touch.waitForFunction(()=>document.querySelectorAll('article.ready').length===4);
  if(await touch.locator('aside').isVisible())await touch.tap('#sidebar');
- const mobileToggle=await touch.locator('#sidebar').boundingBox();assert(mobileToggle.x>=0&&mobileToggle.x+mobileToggle.width<=390&&mobileToggle.y<60);assert(mobileToggle.height>=44);
+ const mobileToggle=await touch.locator('#sidebar').boundingBox();assert(mobileToggle.x>=0&&mobileToggle.x+mobileToggle.width<=390&&mobileToggle.y<90);assert(mobileToggle.height>=44);
  const mobileDock=await touch.locator('.board-tools').boundingBox();
  assert(mobileDock.x>=0&&mobileDock.x+mobileDock.width<=390&&mobileDock.y>730);
- await touch.tap('#sidebar');assert(await touch.locator('aside').isVisible());
+ await touch.tap('#sidebar');assert(await touch.locator('aside').isVisible());assert.equal(await touch.locator('#catalog .top #sidebar').count(),1);
  const openDock=await touch.locator('.board-tools').boundingBox(),side=await touch.locator('aside').boundingBox();
  assert(openDock.y+openDock.height<=side.y);
  await touch.screenshot({path:'/tmp/zametno-rc3-canvas-'+engine.name()+'-mobile.png'});

@@ -32,7 +32,6 @@
   <button id="compare" class="ui-button" data-variant="outline" data-size="sm" hidden>Сравнить</button>
   <button id="all" class="ui-button" data-variant="secondary" data-size="sm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h17"/></svg><span>Все экраны</span></button>
  </div>
- <button id="sidebar" class="ui-button" data-variant="ghost" data-size="icon" title="Список экранов" aria-label="Список экранов" aria-pressed="true" aria-expanded="true" aria-controls="screenPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/></svg></button>
 </header>
 <div id="inspection" class="ui-popover" hidden>
  <div id="probeHeading"><div class="probe-heading-line"><h2 id="probeTitle">Выберите элемент</h2><span id="probePinned" class="ui-badge" data-variant="success" hidden>Закреплено</span></div><p id="probeContext" class="ui-hint" hidden></p><p id="probeHelp" class="ui-hint">Нажмите на элемент, чтобы закрепить. Esc — выход.</p></div>
@@ -77,7 +76,7 @@
 <aside id="screenPanel" class="ui-panel" aria-label="Экраны и диагностика">
  <section id="catalog" class="sidebar-section" aria-labelledby="catalogTitle">
   <div class="sidebar-top">
-   <div class="top"><h2 id="catalogTitle">Экраны <span id="total" class="ui-badge" data-variant="outline"></span></h2><button id="add" class="ui-button" data-variant="outline" data-size="sm" title="Добавить экран"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Добавить</button></div>
+   <div class="top"><h2 id="catalogTitle">Экраны <span id="total" class="ui-badge" data-variant="outline"></span></h2><button id="add" class="ui-button" data-variant="outline" data-size="sm" title="Добавить экран"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Добавить</button><span id="catalogPanelToggle" class="panel-toggle-slot"><button id="sidebar" class="ui-button" data-variant="ghost" data-size="icon" title="Список экранов" aria-label="Список экранов" aria-pressed="true" aria-expanded="true" aria-controls="screenPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/></svg><span class="panel-mini-label" aria-hidden="true">Экраны</span></button></span></div>
    <nav class="ui-tabs" aria-label="Фильтр экранов"><button class="ui-tab" data-mode="all">Все</button><button class="ui-tab" data-mode="phone">Телефоны</button><button class="ui-tab" data-mode="tablet">Планшеты</button><button class="ui-tab" data-mode="web">Веб</button></nav>
    <details id="scenarios" class="board-details" hidden>
     <summary>Сценарии</summary>
@@ -89,7 +88,7 @@
   <div id="devices" aria-label="Список экранов"></div>
  </section>
  <section id="diagnostics" class="sidebar-section" hidden aria-labelledby="diagnosticsTitle">
-  <div class="sidebar-top"><div class="top"><h2 id="diagnosticsTitle">Замечания вёрстки</h2><button id="close" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Вернуться к экранам"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div><div id="summary" class="ui-hint" role="status"></div></div>
+  <div class="sidebar-top"><div class="top"><h2 id="diagnosticsTitle">Замечания вёрстки</h2><button id="close" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Вернуться к экранам"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button><span id="diagnosticsPanelToggle" class="panel-toggle-slot"></span></div><div id="summary" class="ui-hint" role="status"></div></div>
   <div id="findings"></div>
  </section>
  <footer class="board-footer">
@@ -98,6 +97,7 @@
   <div class="zoom-controls"><button id="minus" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Уменьшить">−</button><input id="zoom" class="ui-slider" type="range" min="5" max="200" step="1"><button id="plus" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Увеличить">+</button><button id="fit" class="ui-button" data-variant="outline" data-size="sm">Вписать</button></div>
  </footer>
 </aside>
+<div id="collapsedPanel" hidden></div>
 <dialog id="consent" class="ui-dialog" aria-labelledby="consentTitle"><h2 id="consentTitle" class="ui-dialog-title">Синхронизировать экраны?</h2><p class="ui-dialog-description">Действия повторятся на участвующих экранах, даже скрытых. Они могут изменить данные в приложении. Используйте тестовые данные.</p><details class="board-details sync-advanced" id="syncAdvanced"><summary>Дополнительно</summary><div class="option-panel"><label class="ui-check form-option"><input id="mirrorForms" type="checkbox"><span>Повторять отправку форм без перехода</span></label><p class="ui-hint caution">Только для тестовых форм без записи данных: каждый экран может отправить запрос.</p><p class="ui-hint caution">Обычные формы отправляются один раз.</p></div></details><form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline" value="cancel">Отмена</button><button class="ui-button" value="yes" id="enable">Синхронизировать</button></form></dialog>
 <dialog id="paneSync" class="ui-dialog" aria-labelledby="syncTitle"><h2 id="syncTitle" class="ui-dialog-title"></h2>
 <p id="syncTarget" class="ui-dialog-description"></p>

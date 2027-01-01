@@ -423,10 +423,14 @@ $('#plus').onclick=()=>zoom(scale+.1);
 $('#minus').onclick=()=>zoom(scale-.1);
 $('#fit').onclick=()=>{if(!focus&&!comparing)offsets.clear();manual=null;move(0,0);position()};
 function side(open){
- aside.hidden=!open;document.body.classList.toggle('wide',!open);
+ const toggle=$('#sidebar'),mini=$('#collapsedPanel');
+ const focused=document.activeElement===toggle;
+ const slot=open?$(diagnostics.hidden?'#catalogPanelToggle':'#diagnosticsPanelToggle'):mini;
+ aside.hidden=!open;mini.hidden=open;document.body.classList.toggle('wide',!open);
+ if(toggle.parentElement!==slot){slot.append(toggle);if(focused)toggle.focus({preventScroll:true})}
  if(!open)$('#issues').setAttribute('aria-pressed','false');
- $('#sidebar').setAttribute('aria-pressed',String(open));
- $('#sidebar').setAttribute('aria-expanded',String(open));
+ toggle.setAttribute('aria-pressed',String(open));toggle.setAttribute('aria-expanded',String(open));
+ toggle.dataset.tip=open?'Скрыть список экранов':'Показать список экранов';
 }
 function inspector(open){
  diagnostics.hidden=!open;catalog.hidden=open;side(true);
@@ -1292,7 +1296,7 @@ function describe(button,add){
 function caption(button){
  // Native title remains a fallback until the enhancement mounts. Never let a
  // delayed browser-native tooltip compete with the shared custom tooltip.
- if(button.title){button.dataset.tip=button.title;button.removeAttribute('title')}
+ if(button.title){button.dataset.tip||=button.title;button.removeAttribute('title')}
  return (button.dataset.tip||button.getAttribute('aria-label')||button.textContent).trim();
 }
 function placeTip(button){
@@ -1324,13 +1328,14 @@ function revealTip(button,instant,kind){
  const text=caption(button);
  if(!text||button.hidden||button.disabled||!button.getClientRects().length){hideTip(true);return}
  if(owner!==button)describe(owner,false);
- owner=button;source=kind;warm=true;warmGroup=button.closest('.board-tools')||toolbar;
+ owner=button;source=kind;warm=true;warmGroup=tooltipGroup(button);
  tip.toggleAttribute('data-instant',instant);tip.textContent=text;placeTip(button);
  describe(button,true);tip.setAttribute('aria-hidden','false');tip.classList.add('visible');
 }
+const tooltipGroup=button=>button.id==='sidebar'?button:button.closest('.board-tools')||toolbar;
 function showTip(button,kind){
  caption(button);clearOpen();clearClose();
- const group=button.closest('.board-tools')||toolbar;
+ const group=tooltipGroup(button);
  if(kind==='focus'||(warm&&warmGroup===group)){revealTip(button,true,kind);return}
  if(warm&&warmGroup!==group)hideTip(true);
  pendingOwner=button;
@@ -1341,7 +1346,7 @@ function leaveTip(button,kind){
  if(owner!==button||source!==kind)return;
  clearClose();closeTimer=setTimeout(()=>hideTip(false),TIP_GRACE);
 }
-for(const button of toolbar.querySelectorAll('button')){
+for(const button of [...toolbar.querySelectorAll('button'),$('#sidebar')]){
  caption(button);
  button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')showTip(button,'hover')});
  button.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')leaveTip(button,'hover')});
@@ -1349,8 +1354,8 @@ for(const button of toolbar.querySelectorAll('button')){
  button.addEventListener('blur',()=>leaveTip(button,'focus'));
 }
 // Going outside the toolbar fades immediately; only internal gaps get grace.
-toolbar.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&(source==='hover'||pendingOwner))hideTip(false)});
-toolbar.addEventListener('focusout',e=>{if(!toolbar.contains(e.relatedTarget)&&source==='focus')hideTip(false)});
+toolbar.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&(source==='hover'||pendingOwner)&&tooltipGroup(pendingOwner||owner)!==$('#sidebar'))hideTip(false)});
+toolbar.addEventListener('focusout',e=>{if(!toolbar.contains(e.relatedTarget)&&source==='focus'&&owner?.id!=='sidebar')hideTip(false)});
 toolbar.addEventListener('click',()=>hideTip(true),{capture:true});
 document.addEventListener('pointerdown',()=>{keyboardInput=false;hideTip(true)},{capture:true});
 document.addEventListener('keydown',e=>{keyboardInput=true;if(e.key==='Escape')hideTip(true)},{capture:true});
