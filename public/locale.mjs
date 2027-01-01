@@ -135,7 +135,7 @@ const patterns=[
  [/^Перекрывает (.+) · прямоугольник (.+) px · точки \(доли ширины, высоты\) (.+)$/,(a,b,c)=>'Covered by '+a+' · rectangle '+b+' px · points (width and height fractions) '+c],
  [/^Правило: (.+)$/,v=>'Rule: '+v],[/^Селектор: (.+)$/,v=>'Selector: '+v],
  [/^Границы \(x, y, ширина, высота\): (.+)$/,v=>'Bounds (x, y, width, height): '+v],
- [/^(.*) · прокрутка (.+)$/,(a,b)=>a+' · scroll '+b],[/^Выберите (.+)\. (.+)$/,(a,b)=>'Select '+a+'. '+translate(b)],
+ [/^(.*) · прокрутка (.+)$/,(a,b)=>a+' · scroll '+b],[/^Выберите (.+?)\. (.+)$/,(a,b)=>'Select '+a+'. '+translate(b)],
  [/^Выходит за экран на (.+) px$/,v=>'Extends past screen by '+v+' px'],[/^Страница шире экрана на (.+) px$/,v=>'Page is '+v+' px wider than screen'],
  [/^Малая область нажатия: (.+) px$/,v=>'Small tap target: '+v+' px'],[/^Элемент перекрыт в трёх точках: (.+)$/,v=>'Element covered at three points: '+v],
  [/^Контейнер: (.+)$/,v=>'Container: '+v],[/^похожих элементов: (\d+)$/,n=>'matching elements: '+n],
@@ -148,12 +148,12 @@ const patterns=[
 ];
 function translate(value){
  const exact=dictionary.get(value);if(exact)return exact;
+ const trimmed=value.trim();
+ if(trimmed!==value&&dictionary.has(trimmed))return value.replace(trimmed,dictionary.get(trimmed));
  for(const [regex,fn] of patterns){const match=value.match(regex);if(match)return fn(...match.slice(1))}
  if(value.includes('\n'))return value.split('\n').map(translate).join('\n');
  if(value.includes(' · '))return value.split(' · ').map(translate).join(' · ');
  if(value.endsWith('.')&&dictionary.has(value.slice(0,-1)))return dictionary.get(value.slice(0,-1))+'.';
- const trimmed=value.trim();
- if(trimmed!==value&&dictionary.has(trimmed))return value.replace(trimmed,dictionary.get(trimmed));
  return value;
 }
 let chosen='ru';

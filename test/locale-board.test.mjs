@@ -57,11 +57,33 @@ for(const engine of [chromium,webkit])test(engine.name()+' locale menu, UI bindi
  await choose('en');await page.click('#sync');
  assert.equal(await page.locator('#consentTitle').innerText(),'Sync screens?');assert.equal(await page.locator('#mirrorForms').isChecked(),false);
  assert.match(await page.locator('#consent').innerText(),/Use test data/);await page.locator('#consent button[value=cancel]').click();
+ // Static labels, selected diagnostic details and translated layout findings.
+ await page.click('#issues');
+ assert.match(await page.locator('#diagnosticsTitle').innerText(),/Layout findings/);
+ const finding=page.locator('.finding-row').first();
+ await finding.waitFor({state:'visible'});
+ assert.match(await finding.innerText(),/Small tap target/);
+ await finding.click();
+ await page.locator('details[data-disclosure^=tech] summary').click();
+ assert.match(await page.locator('details[data-disclosure^=tech] pre').textContent(),/Rule: tap-target/);
+ assert.match(await page.locator('details[data-disclosure^=tech] pre').textContent(),/Check whether the element is easy to tap/);
+ // English DOM includes no untranslated product-owned labels. Russian user
+ // source data (title, defect note, language self-name) is intentionally exempt.
+ const untranslated=await page.evaluate(()=>{
+   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT),issues=[];
+   for(let node=walker.currentNode;node;node=walker.nextNode()){
+     const el=node.nodeType===3?node.parentElement:node;
+     if(el.closest('.project strong,[data-locale],.defect-row-description,#defectNote,pre,textarea'))continue;
+     const values=node.nodeType===3?[node.data]:['aria-label','aria-description','title','placeholder','data-tip','label'].map(name=>node.getAttribute(name));
+     for(const value of values)if(value&&/[А-Яа-яЁё]/.test(value))issues.push(value);
+   }
+   return issues;
+ });
+ assert.deepEqual(untranslated,[]);
  await menu.click();await page.click('#restartTour');assert.equal(await page.evaluate(()=>window.menuEvents),1);
  // Compact menu remains reachable at narrow desktop/mobile widths.
  for(const width of [390,320]){await page.setViewportSize({width,height:844});await menu.click();const box=await dropdown.boundingBox();assert(box&&box.x>=0&&box.x+box.width<=width);await page.keyboard.press('Escape')}
  const prefsURL=new URL('ui-preferences',board.dashboard);
- await page.waitForFunction(async()=>false,undefined,{timeout:10}).catch(()=>{});
  const get=async()=>JSON.parse(await readFile(join(dir,'zametno','ui-preferences','locale.json'),'utf8'));
  for(let i=0;i<30;i++){if(await get().catch(()=>null)==='en')break;await page.waitForTimeout(100)}
  assert.equal(await get(),'en');
