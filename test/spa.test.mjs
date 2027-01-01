@@ -90,7 +90,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      assert.equal(missed.expected,'open');
      assert.equal(missed.actual,'closed');
      assert.match(missed.reason,/цели/);
-     assert((await page.locator('#status').getAttribute('title')).includes(missed.reason));
+     assert((await page.locator('#status').getAttribute('title')).includes('Не удалось найти нужный элемент'));
      await block(false);
      await click('#save');
      await waitAction(skipped.seq,a=>a.skipped===1);
@@ -201,7 +201,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
        frames[2].late.value='';
        frames[2].document.body.append(frames[2].late,frames[2].late.cloneNode());
      });
-     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('расхождения 2'));
+     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('не совпадают: 2'));
      assert(await page.evaluate(()=>frames[1].late.value==='sample'&&frames[2].late.value===''));
      await first.locator('form button').click();
      await page.waitForTimeout(2100);
@@ -214,7 +214,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      await pending();
      await remove(1);
      await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('подтверждено 1/1')||
-       document.querySelector('#status').textContent.includes('результат неизвестен'));
+       document.querySelector('#status').textContent.includes('результат ещё не подтверждён'));
      await page.evaluate(()=>{frames[1].calls=0});
      await pending();
      await remove(0);
@@ -278,7 +278,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      await page.frameLocator('iframe').first().locator('#day').press('Escape');
      await page.waitForFunction(()=>!frames[1].document.querySelector('dialog').open);
      // The returned pane was already closed. Wait for the unmatched Escape to settle.
-     await page.waitForFunction(()=>document.querySelector('#status').title.includes('Открыт другой слой'));
+     await page.waitForFunction(()=>document.querySelector('#status').title.includes('На экране открыто другое окно'));
      await page.frameLocator('iframe').first().locator('#calendar').click();
      await page.waitForFunction(()=>Array.from(frames).every(w=>w.document.querySelector('dialog').open));
      await isolated.locator('#day').evaluate(el=>{el.disabled=true;el.setAttribute('aria-selected','false')});

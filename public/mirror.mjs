@@ -96,8 +96,9 @@ let seq=0,latest=null;
 export function cancelMirror(p){
  clearTimeout(p.retry);p.queue=[];p.follow=null;p.reason='';p.syncState='idle';
 }
-export function changeMembership(p,panes){
- p.excluded=!p.excluded;
+// Recovery is explicit and must invalidate stale queued work without changing
+// which screens participate. Membership switches use exactly the same fence.
+export function prepareMirrorRecovery(p,panes){
  p.membership=(p.membership||0)+1;
  if(latest?.source===p){
    clearTimeout(latest.timer);latest=null;
@@ -110,6 +111,10 @@ export function changeMembership(p,panes){
    if(peer.queue?.some(job=>job.source===p))cancelPending(peer,'Источник исключён');
  }
  cancelMirror(p);
+}
+export function changeMembership(p,panes){
+ p.excluded=!p.excluded;
+ prepareMirrorRecovery(p,panes);
 }
 export function stopMirror(panes){
  seq++;clearTimeout(latest?.timer);latest=null;

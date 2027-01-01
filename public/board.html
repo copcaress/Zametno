@@ -97,11 +97,23 @@
 </aside>
 <dialog id="consent" class="ui-dialog" aria-labelledby="consentTitle"><h2 id="consentTitle" class="ui-dialog-title">Синхронизировать экраны?</h2><p class="ui-dialog-description">Клики, ввод и прокрутка будут повторяться на экранах, где включена синхронизация, даже скрытых. Это может изменить данные в приложении или отправить несколько запросов. Используйте тестовые данные.</p><p class="ui-hint">Обычная форма отправляется только с исходного экрана. После отправки остальные экраны могут открыть ту же страницу.</p><div class="option-panel"><label class="ui-check form-option"><input id="mirrorForms" type="checkbox"><span>Повторять отправку тестовых форм без перехода на другую страницу</span></label><p class="ui-hint caution">Включайте только для форм, которые не сохраняют данные. Каждый экран может отправить отдельный запрос.</p></div><form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline" value="cancel">Отмена</button><button class="ui-button" value="yes" id="enable">Синхронизировать</button></form></dialog>
 <dialog id="paneSync" class="ui-dialog" aria-labelledby="syncTitle"><h2 id="syncTitle" class="ui-dialog-title"></h2>
-<button id="membership" class="ui-button" data-variant="outline"></button>
-<label class="ui-field"><span class="ui-label">Выровнять по экрану</span><select id="alignSource" class="ui-select"></select></label>
-<p id="alignPreview" class="ui-hint" aria-live="polite"></p>
-<p class="ui-hint">Переносится только прокрутка. Модалки, выбранные даты и жесты повторите вручную.</p>
-<div class="ui-dialog-actions"><form method="dialog"><button class="ui-button" data-variant="outline">Закрыть</button></form><button class="ui-button" id="alignApply">Выровнять прокрутку</button></div></dialog>
+<p id="syncTarget" class="ui-dialog-description"></p>
+<p id="syncReason" class="ui-hint caution" hidden></p>
+<label class="ui-field"><span class="ui-label">Экран для сравнения</span><select id="alignSource" class="ui-select"></select></label>
+<section class="sync-recovery-option" aria-labelledby="alignTitle">
+ <h3 id="alignTitle">Прокрутка</h3><p id="alignPreview" class="ui-hint" aria-live="polite"></p>
+ <button type="button" class="ui-button" id="alignApply">Выровнять прокрутку</button>
+</section>
+<section class="sync-recovery-option" aria-labelledby="alignPageTitle">
+ <h3 id="alignPageTitle">Страница</h3><p id="pageHint" class="ui-hint"></p>
+ <button type="button" class="ui-button" id="alignPage" data-variant="outline">Открыть ту же страницу</button>
+</section>
+<section class="sync-recovery-option"><h3>Вручную</h3>
+ <p class="ui-hint">Окна, формы и выбранные даты восстанавливайте вручную. Прошлые действия не повторятся.</p>
+ <button type="button" id="membership" class="ui-button" data-variant="outline"></button>
+</section>
+<div class="ui-dialog-actions"><form method="dialog"><button class="ui-button" data-variant="outline">Закрыть</button></form></div>
+</dialog>
 <dialog id="picker" class="ui-dialog" aria-labelledby="pickerTitle"><h2 id="pickerTitle" class="ui-dialog-title">Добавить экран</h2>
 <form id="custom"><label class="ui-field"><span class="ui-label">Устройство</span><select id="preset" class="ui-select"><option value="">Свой размер</option></select></label>
 <div class="sizes"><label class="ui-field"><span class="ui-label">Ширина, px</span><input id="width" class="ui-input" type="number" min="240" max="2560" value="428" required></label>

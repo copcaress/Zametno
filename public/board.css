@@ -48,14 +48,17 @@ aside.ui-panel{position:absolute;inset:var(--bar) 0 0 auto;width:var(--rail);bac
 #catalog nav button{flex:1;min-width:0;font-size:11px;padding-inline:5px}
 #devices{padding:0 var(--space-2) var(--space-2)}
 .device-group-label{font-size:11px;line-height:1.4;color:var(--muted-foreground);margin:var(--space-3) var(--space-2) var(--space-1);font-weight:550}
-.row{position:relative;display:flex;align-items:center;min-height:44px;gap:1px;padding:2px var(--space-1);border-radius:var(--radius-md);border:1px solid transparent}
+.row{position:relative;display:flex;flex-wrap:wrap;align-items:center;min-height:44px;gap:1px;padding:2px var(--space-1);border-radius:var(--radius-md);border:1px solid transparent}
 .row:hover,.row:focus-within{background:var(--muted)}
 .row.current{background:var(--accent);border-color:var(--ring)}
 .row .row-main{display:flex;flex:1;min-width:0;height:auto;min-height:40px;padding:4px 5px;text-align:left;align-items:flex-start;justify-content:center;flex-direction:column;gap:2px;border:0;background:none;color:var(--foreground);font-size:12px;line-height:1.25;overflow:hidden}
 .row .row-main:hover,.row .row-main:active{background:none;transform:none}
 .row .row-main>span:first-child{font-weight:600;white-space:nowrap}
 .row .row-main>span:last-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:11px;color:var(--muted-foreground)}
-.row.skipped .row-main>span:last-of-type{color:var(--warning)}
+.row.skipped .row-main>span:last-of-type{color:var(--warning);white-space:normal;overflow-wrap:anywhere}
+.row .sync-recover{flex:1 0 100%;justify-content:flex-start;min-height:32px;text-align:left;white-space:normal;line-height:1.35;color:var(--primary);padding:5px 8px;margin-bottom:2px}
+.row .sync-recover:hover{background:var(--muted)}
+@media(pointer:coarse){.row .sync-recover{min-height:44px}}
 .row .row-action{flex:none;padding:0;width:26px;height:28px;min-width:26px;min-height:28px;color:var(--muted-foreground)}
 .row .row-action svg{width:14px;height:14px}
 .row .remove-screen:hover{color:var(--destructive)}
@@ -199,7 +202,11 @@ body:not(.wide) #comparison{right:calc(var(--rail) + 12px)}
 @media (max-width:560px){#inspection.composing{max-height:min(300px,44vh)}}
 #package{max-width:min(520px,calc(100vw - 24px))}
 #package #review{max-height:20vh}
-#paneSync #membership{margin-top:var(--space-2)}
+#paneSync .sync-recovery-option{border-top:1px solid var(--border);padding-top:var(--space-3);margin-top:var(--space-3);display:grid;gap:var(--space-2)}
+#paneSync .sync-recovery-option h3{margin:0;font:600 var(--text-sm)/1.35 var(--font-sans)}
+#paneSync .sync-recovery-option p{margin:0;overflow-wrap:anywhere}
+#paneSync .sync-recovery-option .ui-button{justify-self:start;max-width:100%;height:auto;min-height:36px;white-space:normal;text-align:left;line-height:1.35}
+@media(pointer:coarse){#paneSync .sync-recovery-option .ui-button{min-height:44px}}
 #paneSync form{display:inline}
 .sizes{display:flex;gap:var(--space-3)}
 .sizes label{flex:1;min-width:0}

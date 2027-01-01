@@ -3,7 +3,7 @@ import {sharing,path} from './selection.mjs';
 import {profiles,layout} from './profiles.mjs';
 import {baseline} from './devices.js';
 import {auditDocument} from './audit.mjs';
-import {attachMirror,followSubmission,stopMirror,cancelMirror,changeMembership} from './mirror.mjs';
+import {attachMirror,followSubmission,stopMirror,cancelMirror,changeMembership,prepareMirrorRecovery} from './mirror.mjs';
 const $=s=>document.querySelector(s);
 const config=await (await fetch('config')).json();
 const panes=config.panes;
@@ -88,35 +88,69 @@ function saveLayout(){
    if(version===saveVersion){label.textContent='Расположение сохранено';label.dataset.state='saved';}
  }).catch(()=>{if(version===saveVersion){label.textContent='Не удалось сохранить расположение';label.dataset.state='error';}});
 }
+// Keep protocol reasons stable. These descriptions belong only to the local UI.
+let refreshSyncDialog=null;
+const syncReasons={
+ 'Ожидает элемент':'Ждём ответ от экрана',
+ 'Состояние отличается':'Состояние экрана отличается',
+ 'Нет однозначной цели':'Не удалось найти нужный элемент',
+ 'Другой шаг':'На экране открыта другая страница',
+ 'Открыт другой слой':'На экране открыто другое окно',
+ 'Другой шаг формы':'На экране открыта другая форма',
+ 'Нет однозначной кнопки формы':'Не удалось найти кнопку формы',
+ 'Ввод устарел':'Пока экран загружался, содержимое поля изменилось',
+ 'Поле уже заполнено или недоступно':'Поле уже заполнено или недоступно',
+ 'Поле недоступно':'Поле недоступно',
+ 'Элемент перекрыт':'Нужный элемент перекрыт',
+ 'Документ изменён':'Страница изменилась во время действия',
+ 'Истекло время ожидания':'Экран не ответил вовремя',
+ 'Нет наблюдаемого изменения':'Не удалось проверить результат',
+ 'Не удалось перейти':'Не удалось открыть страницу',
+ 'Ввод не подтверждён':'Не удалось подтвердить ввод',
+ 'Ошибка взаимодействия':'Не удалось выполнить действие'
+};
+const syncDescription=reason=>syncReasons[reason]||'Не удалось повторить действие';
+const syncProblem=p=>!!p&&!p.excluded&&(p.syncState==='skipped'||p.syncState==='diverged');
+const syncBusy=p=>!!p&&(p.syncState==='waiting'||p.syncState==='checking'||!!p.queue?.length||!!p.recoveryPage);
+function paneLabel(p){return p.excluded?'Только вручную':
+ p.recoveryPage?'Открываем страницу…':syncProblem(p)?p.syncState==='diverged'?'Состояние экрана отличается':'Не удалось повторить действие':
+ p.syncState==='waiting'?'Ждём ответ от экрана':p.syncState==='checking'?'Проверяем результат…':p.recoveryNote||p.label}
 function status(){
  const ready=panes.filter(p=>p.state==='ready').length;
- const problems=panes.filter(p=>p.syncState==='skipped'||p.syncState==='diverged').length;
- const detail=lastAction?.singleSubmission?'форма только на источнике':lastAction?.pending?'ожидают '+lastAction.pending:problems?'расхождения '+problems:
+ const problems=panes.filter(syncProblem).length;
+ const detail=lastAction?.singleSubmission?'форма отправлена с одного экрана':lastAction?.pending?'ожидаем: '+lastAction.pending:problems?'не совпадают: '+problems:
    lastAction?.observable?'подтверждено '+lastAction.verified+'/'+lastAction.results.length:
-   lastAction?'результат неизвестен':'';
- const labels={open:'открыто',closed:'закрыто',unknown:'неизвестно',match:'совпадение',different:'отличается'};
- const details=lastAction?.results?.filter(r=>r.state!=='verified').map(r=>
-   'Экран '+r.id+' · '+(r.reason||'Проверка')+' · ожидалось '+labels[r.expected]+' · фактически '+labels[r.actual]);
+   lastAction?'результат ещё не подтверждён':'';
+ const details=lastAction?.results?.filter(r=>r.state!=='verified').map(r=>{
+   const pane=panes.find(p=>p.id===r.id);
+   return (pane?pane.width+' × '+pane.height:'Экран '+r.id)+' · '+syncDescription(r.reason);
+ });
  $('#status').title=details?.join('\n')||'Состояние экранов';
- const step=lastAction?.seq?'шаг '+lastAction.seq+' · ':'';
- const state=$('#status'),statusText='Готовы '+ready+' из '+panes.length+(sync&&detail?' · '+step+detail:'');
+ const state=$('#status'),statusText='Готовы '+ready+' из '+panes.length+(sync&&detail?' · '+detail:'');
  if(state.textContent!==statusText)state.textContent=statusText;
  state.dataset.state=panes.some(p=>p.state==='error')?'error':ready===panes.length?'ready':'pending';
  const scope=active?panes.filter(p=>p.id===active):visible();
  const issueCount=scope.reduce((n,p)=>n+p.issues.length,0);
  $('#issueCount').textContent=issueCount;
  $('#issues').dataset.count=issueCount;
- $('#issues').setAttribute('aria-label','Замечания · '+issueCount);
+ $('#issues').setAttribute('aria-label','Замечания вёрстки · '+issueCount);
  $('#issues').dataset.tip=active&&scope.length?'Экран '+scope[0].width+' × '+scope[0].height:'Видимые экраны';
  for(const p of panes){
-   p.tile?.classList.toggle('skipped',!!p.reason);
-   p.row?.classList.toggle('skipped',!!p.reason);
+   p.tile?.classList.toggle('skipped',syncProblem(p));
+   p.row?.classList.toggle('skipped',syncProblem(p));
    if(p.row){
-     const label=p.row.querySelector('.row-main span:last-of-type');
-     if(label.textContent!==(p.excluded?'Исключён':p.reason||p.label))label.textContent=p.excluded?'Исключён':p.reason||p.label;
-     p.row.title=p.excluded?'Исключён':p.reason||p.label;
+     const label=p.row.querySelector('.row-main span:last-of-type'),text=paneLabel(p);
+     if(label.textContent!==text)label.textContent=text;
+     p.row.title=syncProblem(p)?syncDescription(p.reason):text;
+     const recover=p.row.querySelector('.sync-recover');
+     const actionable=p.excluded||(sync&&syncProblem(p));
+     recover.hidden=!actionable;
+     const action=p.excluded?'Вернуть в синхронизацию':'Восстановить синхронизацию';
+     if(recover.textContent!==action)recover.textContent=action;
+     recover.setAttribute('aria-label',action+' · '+p.width+' × '+p.height);
    }
  }
+ if($('#paneSync').open)refreshSyncDialog?.();
 }
 function resizeGrid(list,w,h){
  const result=layout(w,h,list,0,manual);
@@ -424,33 +458,91 @@ function scrollPlan(source,target){
  }
  return steps;
 }
+// An existing accessible page on a second local frame is the only permitted
+// recovery destination. Never construct a new route or reuse query/hash input.
+function pagePlan(source,target){
+ try{
+   if(!source||source===target||source.excluded||source.state!=='ready'||target.state!=='ready')return null;
+   const a=source.doc,b=target.doc;
+   if(!a||!b||a!==source.frame.contentDocument||b!==target.frame.contentDocument)return null;
+   const from=new URL(a.location.href),to=new URL(b.location.href);
+   if(from.origin!==location.origin||to.origin!==location.origin||from.username||from.password||
+      from.search||from.hash||from.href===to.href||!from.pathname.startsWith('/')||
+      from.pathname.startsWith('//')||from.pathname.startsWith('/__zametno/'))return null;
+   return {source,from:a,to:b,href:from.href,targetHref:to.href};
+ }catch{return null}
+}
 function openSyncSettings(target){
- const dialog=$('#paneSync'),select=$('#alignSource'),membership=$('#membership'),apply=$('#alignApply');
- $('#syncTitle').textContent='Синхронизация · экран '+target.id;
- select.replaceChildren(...panes.filter(p=>p!==target&&!p.excluded).map(p=>new Option('Экран '+p.id+' · '+p.width+' × '+p.height,p.id)));
- let preview;
- const plan=()=>scrollPlan(panes.find(p=>p.id===Number(select.value)),target);
+ const dialog=$('#paneSync'),select=$('#alignSource'),membership=$('#membership'),apply=$('#alignApply'),openPage=$('#alignPage');
+ const sources=panes.filter(p=>p!==target&&!p.excluded);
+ const preferred=sources.find(p=>p.id===target.recoverySource)||sources.find(p=>p.id===lastAction?.source)||sources.find(p=>p.id===active);
+ $('#syncTitle').textContent=syncProblem(target)?'Восстановить синхронизацию':'Синхронизация экрана';
+ $('#syncTarget').textContent=target.width+' × '+target.height+' · '+paneLabel(target);
+ $('#syncReason').hidden=!syncProblem(target);
+ $('#syncReason').textContent=syncDescription(target.reason)+'.';
+ select.replaceChildren(new Option('Выберите экран',''),...sources.map(p=>new Option(p.width+' × '+p.height+' · экран '+p.id,p.id)));
+ if(preferred)select.value=preferred.id;
+ let preview,pagePreview;
+ const source=()=>sources.find(p=>p.id===Number(select.value)&&panes.includes(p)&&!p.excluded);
+ const plan=()=>scrollPlan(source(),target);
+ const ready=p=>!!p&&p.state==='ready'&&p.doc&&p.doc===p.frame.contentDocument;
+ const unsettled=()=>!ready(source())||!ready(target)||syncBusy(target)||syncBusy(source());
+ const blocked=()=>scenarios.active||!sync||target.excluded||unsettled();
+ let waitingForReadiness=false;
  function refresh(){
-   membership.textContent=target.excluded?'Вернуть в синхронизацию':'Исключить из синхронизации';
-   preview=plan();
-   apply.disabled=scenarios.active||!sync||target.excluded||!preview?.length;
-   $('#alignPreview').textContent=preview===null?'Нужны два доступных экрана на одной странице.':
-     preview.map(step=>step.label).join(' · ')||'Различий доступной прокрутки нет.';
+   membership.textContent=target.excluded?'Вернуть в синхронизацию':'Проверять этот экран вручную';
+   membership.disabled=!!scenarios.active;
+   const current=source();
+   const reason=blocked();
+   waitingForReadiness=!!current&&!!unsettled();
+   preview=current?plan():null;
+   pagePreview=pagePlan(current,target);
+   apply.disabled=reason||!preview?.length;
+   openPage.disabled=reason||!pagePreview;
+   $('#alignPreview').textContent=!current?'Выберите экран для сравнения.':
+     !sync?'Сначала включите синхронизацию в панели инструментов.':
+     scenarios.active?'Дождитесь окончания сценария.':
+     target.excluded?'Верните этот экран в синхронизацию, чтобы выровнять его.':
+     syncBusy(target)||syncBusy(current)?'Дождитесь завершения текущего действия.':
+     !ready(current)||!ready(target)?'Дождитесь загрузки обоих экранов.':
+     preview===null?'Экраны должны быть на одной доступной странице.':
+     preview.map(step=>step.label).join(' · ')||'Прокрутка уже совпадает.';
+   $('#pageHint').textContent=pagePreview?'Откроется страница выбранного экрана. Несохранённые изменения могут пропасть.':
+     !current?'Сначала выберите экран.':preview!==null?'Оба экрана уже на одной странице.':
+     'Эта страница недоступна для безопасного перехода. Откройте её вручную.';
  }
- membership.onclick=()=>{
-   changeMembership(target,panes);lastAction=null;status();publish();
+ membership.onclick=e=>{
+   if(!e.isTrusted||scenarios.active||!panes.includes(target))return;
+   changeMembership(target,panes);target.recoveryNote=target.excluded?'':'Проверяйте следующие действия';lastAction=null;status();publish();
    if(target.excluded)dialog.close();else refresh();
  };
  select.onchange=refresh;
- apply.onclick=()=>{
+ apply.onclick=e=>{
+   if(!e.isTrusted||blocked())return refresh();
    const current=plan();
-   if(!current||current.length!==preview.length||current.some((s,i)=>['from','to','left','top'].some(k=>s[k]!==preview[i][k]))){refresh();return}
+   if(!current||!preview||current.length!==preview.length||current.some((s,i)=>['from','to','left','top'].some(k=>s[k]!==preview[i][k]))){refresh();return}
    for(const {to,left,top} of current){
      target.muted.set(to,{left,top});
      to.scrollTo({left,top,behavior:'instant'});
    }
+   // Alignment only changes scroll; it is not proof of matching modal/form state.
    dialog.close();
  };
+ openPage.onclick=e=>{
+   if(!e.isTrusted||blocked())return refresh();
+   const current=pagePlan(source(),target);
+   if(!current||!pagePreview||['source','from','to','href','targetHref'].some(k=>current[k]!==pagePreview[k])){refresh();return}
+   prepareMirrorRecovery(target,panes);
+   target.recoveryNote='';target.recoveryPage={href:current.href};
+   if(lastAction?.source===target.id||lastAction?.results?.some(r=>r.id===target.id))lastAction=null;
+   try{target.frame.contentWindow.location.assign(current.href)}
+   catch{target.recoveryPage=null;target.reason='Не удалось перейти';target.syncState='skipped'}
+   status();publish();dialog.close();
+ };
+ // Only update a preview that was unavailable while screens were settling.
+ // Never silently retarget an action that was already shown for approval.
+ refreshSyncDialog=()=>{if(waitingForReadiness&&!unsettled())refresh()};
+ dialog.onclose=()=>{refreshSyncDialog=null};
  refresh();dialog.showModal();
 }
 function renderList(){
@@ -471,6 +563,9 @@ function renderList(){
    row.className='row';
    row.innerHTML='<button class="ui-button row-main" data-variant="ghost"><span></span><span></span></button><button class="ui-button row-action sync-settings" data-variant="ghost" data-size="icon-sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg></button><button class="ui-button row-action remove-screen" data-variant="ghost" data-size="icon-sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>';
    const [go,settings,remove]=row.querySelectorAll('button');
+   const recover=document.createElement('button');
+   recover.className='ui-button sync-recover';recover.dataset.variant='ghost';recover.dataset.size='sm';
+   recover.type='button';recover.hidden=true;recover.onclick=()=>openSyncSettings(p);
    p.label=device?.label||({phone:'Телефон',tablet:'Планшет',web:'Веб'})[type(p)];
    go.querySelector('span').textContent=p.width+' × '+p.height;
    go.querySelector('span:last-of-type').textContent=p.label;
@@ -480,7 +575,7 @@ function renderList(){
    go.onclick=()=>showPane(p.id);
    row.onmouseenter=()=>p.tile.classList.add('highlight');
    row.onmouseleave=()=>p.tile.classList.remove('highlight');
-   settings.title='Синхронизация экрана '+p.id;
+   settings.title='Настроить синхронизацию · '+p.width+' × '+p.height;
    settings.setAttribute('aria-label',settings.title);
    settings.onclick=()=>openSyncSettings(p);
    remove.setAttribute('aria-label','Убрать '+p.width+' × '+p.height);
@@ -507,6 +602,7 @@ function renderList(){
      if(!visible().length)mode='all';
      lastAction=null;renderList();resetView();publish();
    };
+   row.append(recover);
    if(groupRows&&(index===0||type(p)!==type(list[index-1]))){
      const heading=document.createElement('div');heading.className='device-group-label';heading.textContent={phone:'Телефоны',tablet:'Планшеты',web:'Веб'}[type(p)];
      return [heading,row];
@@ -738,6 +834,12 @@ function findings(){
  }
 }
 function report(kind,source,applied,info={}){
+ const originPane=panes.find(p=>p.id===source);if(originPane)originPane.recoveryNote='';
+ for(const r of info.results||[]){
+   const pane=panes.find(p=>p.id===r.id);
+   if(pane&&['skipped','diverged'].includes(r.state))pane.recoverySource=source;
+   if(pane&&['verified','applied','unknown'].includes(r.state))pane.recoveryNote='';
+ }
  lastAction={kind,source,applied,skipped:Math.max(0,(info.results?.length??panes.filter(p=>!p.excluded).length-1)-applied-(info.pending||0)),...info,at:Date.now()};
  status();publish();
 }
@@ -809,11 +911,14 @@ function connect(p){
  if(lastAction?.source===p.id)lastAction=null;
  p.controller?.abort();clearTimeout(p.timer);pending.delete(p);
  if(p.issues.some(f=>f.id===selected))selected=null;
+ const recovered=p.recoveryPage; p.recoveryPage=null;
  p.issues=[];p.doc=null;p.state='loading';p.measuredAt=p.documentWidth=p.viewport=undefined;
  try{
    const doc=p.frame.contentDocument;
    if(!doc||!doc.body||doc.body.hasAttribute('data-lab-error')||doc.location.origin!==location.origin)throw Error();
-   p.doc=doc;if(p.syncState!=='skipped')p.reason="";followSubmission(p,panes,sync&&!scenarios.active&&!p.excluded,report);
+   p.doc=doc;if(p.syncState!=='skipped')p.reason="";
+   if(recovered){if(doc.location.href===recovered.href){p.recoveryNote='Проверьте состояние экрана'}else{p.reason='Не удалось перейти';p.syncState='skipped'}}
+   followSubmission(p,panes,sync&&!scenarios.active&&!p.excluded,report);
    const controller=p.controller=new AbortController(),signal=controller.signal;
    gestures(doc,p,signal);shortcuts(doc,signal);
    doc.addEventListener('pointerdown',e=>{if(e.isTrusted){
@@ -840,7 +945,7 @@ function connect(p){
    for(const name of ['toggle','close','cancel','scroll','transitionend','animationend','load','input','click'])doc.addEventListener(name,update,{capture:true,passive:true,signal});
    doc.fonts?.ready.then(()=>{if(!signal.aborted)update()});
    schedule(p);
- }catch{p.state='error'}
+ }catch{p.state='error';if(recovered){p.reason='Не удалось перейти';p.syncState='skipped'}}
  paint(p);refreshProbe();
 }
 // The board owns the hit surface. No pointer event needs to enter the app.
