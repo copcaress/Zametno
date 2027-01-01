@@ -1,0 +1,118 @@
+name: RC3 platform archive candidates (no release publication)
+
+# A new non-default-branch workflow cannot be manually dispatched yet; a push to
+# this dedicated release-preparation branch runs the same restricted build.
+on:
+  push:
+    branches: [release/rc3-platform-builds]
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Optional exact public candidate commit (40 lowercase hex; defaults to this workflow revision)'
+        type: string
+        required: false
+permissions:
+  contents: read
+jobs:
+  artifact:
+    name: ${{ matrix.runner }} / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            platform: darwin
+          - runner: macos-15-intel
+            arch: x64
+            platform: darwin
+          - runner: ubuntu-24.04
+            arch: x64
+            platform: linux
+          - runner: windows-2025
+            arch: x64
+            platform: win32
+    env:
+      CI: 'true'
+      SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+      COPYFILE_DISABLE: '1'
+    steps:
+      - name: Require an exact immutable source revision
+        shell: pwsh
+        run: |
+          if ($env:SOURCE_SHA -cnotmatch '^[a-f0-9]{40}$') { throw 'Expected an exact commit SHA' }
+      - name: Checkout release orchestration
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          path: orchestration
+          persist-credentials: false
+      - name: Checkout exact candidate source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          path: candidate-checkout
+          persist-credentials: false
+      - name: Export tracked source only into isolated runner paths
+        shell: pwsh
+        run: |
+          $actual = (git -C candidate-checkout rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:SOURCE_SHA) { throw 'Candidate commit mismatch' }
+          $epoch = (git -C candidate-checkout show -s --format=%ct HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $epoch -notmatch '^[0-9]+$') { throw 'Invalid source commit timestamp' }
+          $root = Join-Path $env:RUNNER_TEMP 'zametno-rc3-release'
+          $source = Join-Path $root 'source'
+          $tar = Join-Path $root 'source.tar'
+          New-Item -ItemType Directory -Path $source -Force | Out-Null
+          git -C candidate-checkout archive --format=tar --output=$tar $env:SOURCE_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
+          tar -xf $tar -C $source
+          if ($LASTEXITCODE -ne 0) { throw 'Source extraction failed' }
+          "ZAM_RELEASE_SOURCE=$source" >> $env:GITHUB_ENV
+          "ZAM_RELEASE_TAR=$tar" >> $env:GITHUB_ENV
+          "ZAM_RELEASE_EPOCH=$epoch" >> $env:GITHUB_ENV
+          "ZAM_RELEASE_OUTPUT=$(Join-Path $root 'output')" >> $env:GITHUB_ENV
+          "PLAYWRIGHT_BROWSERS_PATH=$(Join-Path $root 'browsers')" >> $env:GITHUB_ENV
+          "XDG_STATE_HOME=$(Join-Path $root 'state')" >> $env:GITHUB_ENV
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: '22.24.0'
+          architecture: '${{ matrix.arch }}'
+          package-manager-cache: false
+      - name: Confirm native platform and install pinned dependencies
+        shell: pwsh
+        run: |
+          node -e "if(process.platform !== '${{ matrix.platform }}' || process.arch !== '${{ matrix.arch }}' || process.version !== 'v22.24.0') process.exit(1); console.log(process.platform,process.arch,process.version)"
+          if ($LASTEXITCODE -ne 0) { throw 'Wrong runner architecture' }
+          Set-Location $env:ZAM_RELEASE_SOURCE
+          npm ci --no-audit --no-fund --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+      - name: Install acceptance browser engines (Ubuntu)
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          Set-Location $env:ZAM_RELEASE_SOURCE
+          node node_modules/playwright/cli.js install --with-deps chromium webkit
+          if ($LASTEXITCODE -ne 0) { throw 'Browser setup failed' }
+      - name: Install acceptance browser engines (macOS, Windows)
+        if: runner.os != 'Linux'
+        shell: pwsh
+        run: |
+          Set-Location $env:ZAM_RELEASE_SOURCE
+          node node_modules/playwright/cli.js install chromium webkit
+          if ($LASTEXITCODE -ne 0) { throw 'Browser setup failed' }
+      - name: Build, round-trip the archive, and verify exact extracted package
+        shell: pwsh
+        run: |
+          node orchestration/.github/scripts/release-candidate.mjs --source $env:ZAM_RELEASE_SOURCE --source-sha $env:SOURCE_SHA --source-archive $env:ZAM_RELEASE_TAR --epoch $env:ZAM_RELEASE_EPOCH --out $env:ZAM_RELEASE_OUTPUT
+          if ($LASTEXITCODE -ne 0) { throw 'Archive acceptance failed; do not retain a release candidate' }
+      - name: Retain verified candidate and checksum metadata (no GitHub release)
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: rc3-${{ matrix.platform }}-${{ matrix.arch }}-${{ env.SOURCE_SHA }}
+          path: ${{ env.ZAM_RELEASE_OUTPUT }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
