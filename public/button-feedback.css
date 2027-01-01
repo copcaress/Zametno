@@ -1,0 +1,48 @@
+/* State feedback stays inside the button; both real labels participate in
+   layout. No width measurement, reflow animation or hover-based success. */
+.button-feedback-labels{
+ display:inline-grid;
+ grid-template-columns:minmax(0,1fr);
+ align-items:center;
+ min-width:0;
+ max-width:100%;
+ overflow:hidden;
+ --feedback-time:160ms;
+ --feedback-ease:cubic-bezier(.23,1,.32,1);
+}
+.button-feedback-labels[data-feedback-direction=forward]{--feedback-time:220ms}
+.button-feedback-layer{
+ grid-area:1/1;
+ min-width:0;
+ white-space:normal;
+ text-wrap:balance;
+ overflow-wrap:anywhere;
+ text-align:center;
+ opacity:0;
+ filter:blur(3px);
+ transition:opacity var(--feedback-time) var(--feedback-ease),transform var(--feedback-time) var(--feedback-ease),filter var(--feedback-time) var(--feedback-ease);
+}
+.button-feedback-layer[data-feedback-layer="0"]{transform:translateY(120%)}
+.button-feedback-layer[data-feedback-layer="1"]{transform:translateY(-120%)}
+.button-feedback-labels[data-feedback-state="0"] [data-feedback-layer="0"],
+.button-feedback-labels[data-feedback-state="1"] [data-feedback-layer="1"]{
+ opacity:1;
+ transform:translateY(0);
+ filter:none;
+}
+.button-feedback-labels[data-feedback-instant] .button-feedback-layer{transition:none}
+@media(prefers-reduced-motion:reduce){
+ .button-feedback-labels[data-feedback-state] .button-feedback-layer{transform:none;filter:none;transition:opacity 150ms var(--feedback-ease)}
+ .button-feedback-labels[data-feedback-instant] .button-feedback-layer{transition:none}
+}
+/* The visible label is the success feedback. Keep the existing live status for
+   screen readers, without its appearance moving controls or the modal. */
+#defectFeedback,#basketStatus[data-feedback-hidden]{
+ position:absolute;
+ width:1px;
+ height:1px;
+ margin:0;
+ overflow:hidden;
+ clip-path:inset(50%);
+ white-space:nowrap;
+}

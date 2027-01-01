@@ -11,7 +11,7 @@ import {profiles} from './public/profiles.mjs';
 import {agentAction} from './scenario-agent.mjs';
 export const scenarioAction=(id,args)=>agentAction(get(id),args);
 const boards=new Map();
-const assets={'locale.mjs':'text/javascript','scenario-consent.mjs':'text/javascript','scenario-runner.mjs':'text/javascript','zametno.png':'image/png','favicon.png':'image/png','devices.js':'text/javascript','board.html':'text/html','ui.css':'text/css','board.css':'text/css','board.mjs':'text/javascript','tour.css':'text/css','tour.mjs':'text/javascript',
+const assets={'button-feedback.mjs':'text/javascript','button-feedback.css':'text/css','locale.mjs':'text/javascript','scenario-consent.mjs':'text/javascript','scenario-runner.mjs':'text/javascript','zametno.png':'image/png','favicon.png':'image/png','devices.js':'text/javascript','board.html':'text/html','ui.css':'text/css','board.css':'text/css','board.mjs':'text/javascript','tour.css':'text/css','tour.mjs':'text/javascript',
   'verify.mjs':'text/javascript','selection.mjs':'text/javascript','profiles.mjs':'text/javascript','audit.mjs':'text/javascript','mirror.mjs':'text/javascript'};
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 function send(res,status,value,type='application/json'){

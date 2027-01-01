@@ -1,5 +1,6 @@
 import {t,ltext,lattr,lvalue,forgetText,originalAttr} from './locale.mjs';
 import {verification,picture} from './verify.mjs';
+import {buttonFeedback} from './button-feedback.mjs';
 // Both previews and MCP images are drawn exclusively from reviewed rectangles.
 export function diagram(data,crop){
  const {fragment:f,profile:p}=data;
@@ -103,7 +104,7 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
   $('#pictures').replaceChildren();
  }
  function pin(){
-  reset();chosen=current();check.pin();
+  clearFeedback(true);reset();chosen=current();check.pin();
   if(!chosen)return;
   expires=Date.now()+120000;
   timer=setTimeout(()=>dialog.open?stale():reset(),120000);
@@ -137,16 +138,19 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
  const queue=$('#queue'),copy=$('#copyDefects'),copyLabel=copy.querySelector('span'),prompt=$('#chatRequest');
  const grantButton=$('#approveDefects'),grantRevoke=$('#revokeDefects');
  const feedback=$('#defectFeedback'),status=$('#basketStatus'),list=$('#basketItems');
- const copyText='Скопировать запрос';
- let draft,draftGuard,draftOwner,draftBaseline=false,feedbackTimer,copyTimer,copyGeneration=0;
+ const queueSwap=buttonFeedback(queue,{labels:['Добавить дефект','Дефект сохранён'],ariaLabel:'Добавить дефект'});
+ const copySwap=buttonFeedback(copy,{labels:['Скопировать запрос','Скопировано'],container:copyLabel,ariaLabel:'Скопировать запрос'});
+ let draft,draftGuard,draftOwner,draftBaseline=false,feedbackTimer,feedbackFrame,copyTimer,copyGeneration=0;
  let grant=null,grantTimer,submitting=false;
  const boardId=new URL('.',location.href).pathname.split('/').filter(Boolean).at(-1);
  prompt.onfocus=e=>e.target.select();
- function setBasketStatus(message='',error=false){
-  status.dataset.error=String(error);ltext(status,message);
+ function setBasketStatus(message='',error=false,liveOnly=false){
+  status.dataset.error=String(error);
+  status.toggleAttribute('data-feedback-hidden',liveOnly&&!error);
+  ltext(status,message);
  }
  function resetCopy(){
-  copyGeneration++;clearTimeout(copyTimer);ltext(copyLabel,copyText);
+  copyGeneration++;clearTimeout(copyTimer);copySwap.set(0,{instant:true});
  }
  function revokeGrant(message=''){
   grant=null;clearTimeout(grantTimer);resetCopy();lvalue(prompt,'');$('#basketPrompt').hidden=true;
@@ -167,12 +171,20 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
   ltext($('#basketInstruction'),active?'Вставьте запрос в чат агента. Доступ — 2 минуты.':'Одно чтение каждого дефекта · 2 минуты');
   if(!active)lvalue(prompt,'');
  }
- function clearFeedback(){
-  clearTimeout(feedbackTimer);ltext(feedback,'');
+ function clearFeedback(instant=true){
+  clearTimeout(feedbackTimer);cancelAnimationFrame(feedbackFrame);queueSwap.set(0,{instant});
+  ltext(feedback,'');
  }
- function confirmSaved(){
-  clearFeedback();ltext(feedback,'Дефект сохранён');
-  feedbackTimer=setTimeout(clearFeedback,2600);
+ function confirmSaved(keyboard){
+  clearFeedback(true);ltext(feedback,'Дефект сохранён');
+  const reveal=()=>{
+   queueSwap.set(1,{instant:keyboard});
+   feedbackTimer=setTimeout(()=>clearFeedback(keyboard),2600);
+  };
+  if(keyboard||matchMedia('(prefers-reduced-motion: reduce)').matches)reveal();
+  // Returning from the hidden composer needs one rendered initial frame before
+  // the pointer-triggered transition. No width/height reads, no input delay.
+  else feedbackFrame=requestAnimationFrame(()=>{feedbackFrame=requestAnimationFrame(reveal)});
  }
  function updateBadge(){
   const count=defects.filter(item=>item.status!=='sent').length;
@@ -254,7 +266,7 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
   grant={expires:Date.now()+120000,packets};
   updatePrompt();
   grantTimer=setTimeout(()=>{revokeGrant('Доступ истёк. Разрешите передачу заново.');renderBasket()},120000);
-  setBasketStatus('Доступ разрешён. Скопируйте запрос и отправьте его агенту.');
+  setBasketStatus('Доступ разрешён. Скопируйте запрос и отправьте его агенту.',false,true);
   renderBasket();copy.focus();
  };
  grantRevoke.onclick=e=>{
@@ -263,18 +275,18 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
  };
  copy.onclick=async e=>{
   if(!e.isTrusted||!basket.open||!grantActive()||submitting)return;
-  const generation=++copyGeneration;
+  const generation=++copyGeneration,keyboard=!e.detail;
   clearTimeout(copyTimer);
   try{
    if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');
    await navigator.clipboard.writeText(prompt.value);
    if(generation!==copyGeneration||!basket.open||!grantActive())return;
-   ltext(copyLabel,'Скопировано');
-   setBasketStatus('Запрос скопирован. Отправьте его агенту.');
-   copyTimer=setTimeout(()=>{if(generation===copyGeneration)ltext(copyLabel,copyText)},2400);
+   copySwap.set(1,{instant:keyboard});
+   setBasketStatus('Запрос скопирован. Отправьте его агенту.',false,true);
+   copyTimer=setTimeout(()=>{if(generation===copyGeneration)copySwap.set(0,{instant:keyboard})},2400);
   }catch{
    if(generation!==copyGeneration||!basket.open||!grantActive())return;
-   ltext(copyLabel,copyText);
+   copySwap.set(0,{instant:true});
    setBasketStatus('Не удалось скопировать. Скопируйте запрос вручную.',true);prompt.focus();prompt.select();
   }
  };
@@ -314,11 +326,11 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
  note.oninput=()=>{note.setCustomValidity('');ltext(draftStatus,'')};
  // Keyboard shortcut accepts only a trusted physical event.
  editor.addEventListener('keydown',e=>{
-  if(e.isTrusted&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&!e.repeat&&!e.isComposing&&!save.disabled){e.preventDefault();submitDraft()}
+  if(e.isTrusted&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&!e.repeat&&!e.isComposing&&!save.disabled){e.preventDefault();submitDraft(true)}
  });
  $('#defectForm').onsubmit=e=>e.preventDefault();
- save.onclick=e=>{e.preventDefault();if(e.isTrusted)submitDraft()};
- function submitDraft(){
+ save.onclick=e=>{e.preventDefault();if(e.isTrusted)submitDraft(!e.detail)};
+ function submitDraft(keyboard){
   if(!isEditing()||!draft||save.disabled)return;
   try{
    const now=current();if(now!==draftOwner||(draftBaseline&&!valid()))throw Error();
@@ -327,7 +339,7 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
   }catch{staleDraft();note.focus({preventScroll:true});return}
   const description=note.value.trim();
   if(!description){note.setCustomValidity(t('Опишите, что нужно исправить.'));note.reportValidity();note.focus();return}
-  const defectId=token();defects.push({packet:{...draft,defectId,description},status:"saved"});if(!grantActive())selectedDefects.add(defectId);cancelDraft();renderBasket();confirmSaved();
+  const defectId=token();defects.push({packet:{...draft,defectId,description},status:"saved"});if(!grantActive())selectedDefects.add(defectId);cancelDraft();renderBasket();confirmSaved(keyboard);
  }
  return {pin,isEditing,warnEditing,staleDraft,cancelDraft,openComposer,async respond(nonce,request){
   let data=null,queued;

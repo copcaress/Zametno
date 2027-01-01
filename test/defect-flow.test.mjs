@@ -67,7 +67,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' capture defects witho
  const args=firstPrompt.split('\n').slice(1).map(JSON.parse);
  assert.equal(args.length,2);
  assert.ok(args.every(a=>a.id===board.id&&/^[a-f0-9]{32}$/.test(a.defectId)&&/^[a-f0-9]{32}$/.test(a.code)));
- await page.click('#copyDefects');await page.waitForFunction(()=>document.querySelector('#copyDefects span').textContent==='Скопировано');
+ await page.click('#copyDefects');await page.waitForFunction(()=>document.querySelector('#copyDefects .button-feedback-labels').dataset.feedbackState==='1');
  assert.deepEqual(await page.evaluate(()=>window.copied),[firstPrompt]);
  await page.evaluate(()=>window.denyClipboard=true);await page.click('#copyDefects');
  await page.waitForFunction(()=>document.querySelector('#basketStatus').dataset.error==='true');

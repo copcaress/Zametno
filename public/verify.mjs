@@ -1,4 +1,5 @@
 import {ltext,lattr,originalAttr} from './locale.mjs';
+import {buttonFeedback} from './button-feedback.mjs';
 // Local witnesses never enter the board state or the reviewed MCP object.
 const requireState=ok=>{if(!ok)throw Error('Incomplete replay')};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -72,15 +73,19 @@ function compare(before,after){
 }
 export function verification(panes,current,selectorFor,audit,path,diagram){
  const $=s=>document.querySelector(s),button=$('#verify'),panel=$('#comparison'),summary=$('#verdict');
+ const swap=buttonFeedback(button,{labels:['Сохранить замер','Сравнить замер']});
  let before,timer,reviewed,epoch=0;
- function show(status,message){
-  panel.hidden=false;summary.dataset.status=status;ltext(summary,message);
+ function show(status,message,en){
+  panel.hidden=false;summary.dataset.status=status;ltext(summary,message,en);
  }
- function pin(){
+ function pin({fresh=false,keyboard=true}={}){
   reviewed=null;epoch++;button.hidden=!current();button.disabled=$('#share').disabled=false;
-  ltext(button,before?'Сравнить замер':'Сохранить замер');
+  swap.set(before?1:0,{instant:!fresh||keyboard});
   lattr(button,'title',before?'Сравнить с замером до исправления':'Сохранить замер до исправления');lattr(button,'aria-label',originalAttr(button,'title'));
-  if(before)show('unverified','Обновите экраны, повторите шаги и выберите тот же элемент. Замер доступен 15 минут.');
+  if(before){
+   if(fresh)show('unverified','Замер сохранён. Обновите экраны, повторите шаги и выберите тот же элемент. Замер доступен 15 минут.','Measurement saved. Refresh the screens, repeat the steps and select the same element. The measurement is available for 15 minutes.');
+   else show('unverified','Обновите экраны, повторите шаги и выберите тот же элемент. Замер доступен 15 минут.');
+  }
  }
  function bind(valid,revoke,get){
   $('#forget').onclick=()=>{
@@ -113,7 +118,7 @@ export function verification(panes,current,selectorFor,audit,path,diagram){
      timer=setTimeout($('#forget').onclick,900000);
      $('#pair').replaceChildren(picture(shot,false,diagram));
      $('#numbers').textContent=JSON.stringify(rows,null,2);
-     pin();return;
+     pin({fresh:true,keyboard:!e.detail});return;
     }
     requireState(same(before.scenario,data.scenario));
     requireState(same(before.shot.profile,shot.profile)&&samples.length===before.samples.length);

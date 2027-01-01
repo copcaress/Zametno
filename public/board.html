@@ -3,7 +3,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; frame-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
 <title>Zametno</title><link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
-<link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="board.css"><link rel="stylesheet" href="tour.css"><script src="board.mjs" type="module"></script>
+<link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="board.css"><link rel="stylesheet" href="tour.css"><link rel="stylesheet" href="button-feedback.css"><script src="board.mjs" type="module"></script>
 </head>
 <body>
 <header class="board-toolbar ui-toolbar">
@@ -43,7 +43,7 @@
 </header>
 <div id="inspection" class="ui-popover" hidden>
  <div id="probeHeading"><div class="probe-heading-line"><h2 id="probeTitle">Выберите элемент</h2><span id="probePinned" class="ui-badge" data-variant="success" hidden>Закреплено</span></div><p id="probeContext" class="ui-hint" hidden></p><p id="probeHelp" class="ui-hint">Нажмите на элемент, чтобы закрепить. Esc — выход.</p></div>
- <div id="probeActions" hidden><button hidden id="queue" class="ui-button primary" aria-expanded="false" aria-controls="defectDialog">Добавить дефект</button><p id="defectFeedback" role="status" class="ui-hint"></p><div class="probe-secondary" role="group" aria-label="Инструменты замера и передачи"><button hidden id="verify" class="ui-button" data-variant="outline" data-size="sm" title="Сохранить замер до правок" aria-label="Сохранить замер до правок">Сохранить замер</button><button hidden id="share" class="ui-button" data-variant="outline" data-size="sm" title="Передать агенту только текущий элемент" aria-label="Передать агенту только текущий элемент">Передать элемент</button></div><details id="probeDetails" class="board-details"><summary>Свойства и похожие элементы</summary><pre id="probeText"></pre></details></div>
+ <div id="probeActions" hidden><button hidden id="queue" class="ui-button primary" aria-expanded="false" aria-controls="defectDialog">Добавить дефект</button><p id="defectFeedback" role="status" aria-atomic="true" class="ui-hint"></p><div class="probe-secondary" role="group" aria-label="Инструменты замера и передачи"><button hidden id="verify" class="ui-button" data-variant="outline" data-size="sm" title="Сохранить замер до правок" aria-label="Сохранить замер до правок">Сохранить замер</button><button hidden id="share" class="ui-button" data-variant="outline" data-size="sm" title="Передать агенту только текущий элемент" aria-label="Передать агенту только текущий элемент">Передать элемент</button></div><details id="probeDetails" class="board-details"><summary>Свойства и похожие элементы</summary><pre id="probeText"></pre></details></div>
  <section id="defectDialog" hidden aria-labelledby="defectTitle">
  <div class="defect-compose-heading"><h2 id="defectTitle">Новый дефект</h2><span id="defectContext" class="ui-hint"></span></div>
  <form id="defectForm">
@@ -71,7 +71,7 @@
  <p id="basketLifetime" class="ui-hint" hidden>При обновлении список очистится</p>
 </dialog>
 
-<section hidden id="comparison" class="ui-popover"><div role="status" id="verdict"></div><details class="board-details"><summary>Измерения до и после</summary><div id="pair"></div><pre id="numbers"></pre></details><button id="forget" class="ui-button" data-variant="outline" data-size="sm">Сбросить сравнение</button></section>
+<section hidden id="comparison" class="ui-popover"><div role="status" aria-atomic="true" id="verdict"></div><details class="board-details"><summary>Измерения до и после</summary><div id="pair"></div><pre id="numbers"></pre></details><button id="forget" class="ui-button" data-variant="outline" data-size="sm">Сбросить сравнение</button></section>
 <dialog id="package" class="ui-dialog" aria-labelledby="packageTitle">
 <h2 id="packageTitle" class="ui-dialog-title">Передать элемент агенту?</h2>
 <p class="ui-dialog-description">Это данные только текущего элемента, без сохранённых дефектов. Агент получит схемы, размеры и стили. Тексты страницы, адреса, значения полей и исходные снимки не передаются.</p>
