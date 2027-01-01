@@ -11,7 +11,7 @@ permissions:
   contents: read
 concurrency:
   group: platform-acceptance-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   acceptance:
     name: ${{ matrix.runner }} / ${{ matrix.arch }}
