@@ -84,7 +84,7 @@ export function initTour(prefs={},reflow=change=>change()){
   const tip=document.querySelector('#toolTip');
   // Standard tooltips, real dialogs and inspect/comparison surfaces own their
   // own context. Do not cover them, and do not reset the guide position.
-  return document.hidden||document.querySelector('dialog[open],#brandMenuItems:not([hidden])')||
+  return document.hidden||document.querySelector('dialog[open],#brandMenuItems:not([hidden]),#scenarios[open]')||
    !document.querySelector('#inspection')?.hidden||!document.querySelector('#comparison')?.hidden||
    (tip&&getComputedStyle(tip).visibility==='visible')||
    surface.matches('.dragging,.resizing,.space-pan');
@@ -150,8 +150,8 @@ export function initTour(prefs={},reflow=change=>change()){
  function observe(){
   const canvas=surface.querySelector('main');
   if(canvas)mutation.observe(canvas,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
-  for(const el of [surface,document.body,document.querySelector('#inspection'),document.querySelector('#comparison'),document.querySelector('#toolTip'),document.querySelector('#brandMenuItems')]){
-   if(el)mutation.observe(el,{attributes:true,attributeFilter:['class','hidden','aria-hidden']});
+  for(const el of [surface,document.body,document.querySelector('#inspection'),document.querySelector('#comparison'),document.querySelector('#toolTip'),document.querySelector('#brandMenuItems'),document.querySelector('#scenarios')]){
+   if(el)mutation.observe(el,{attributes:true,attributeFilter:['class','hidden','aria-hidden','open']});
   }
   for(const dialog of document.querySelectorAll('dialog'))mutation.observe(dialog,{attributes:true,attributeFilter:['open']});
   sizes.observe(surface);sizes.observe(dock);
@@ -175,9 +175,12 @@ export function initTour(prefs={},reflow=change=>change()){
  skip.onclick=finish;
  next.onclick=()=>{if(index===targets.length-1){finish();return}index++;render();place()};
  document.addEventListener('keydown',e=>{
-  if(!active||card.hidden||e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open],#brandMenuItems:not([hidden])')||
-      e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[role=menu],#brandMenu'))return;
-  e.preventDefault();e.stopPropagation();finish();
+  if(!active||card.hidden||e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open],#brandMenuItems:not([hidden]),#scenarios[open]')||
+      e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[role=menu],#brandMenu,#scenarios'))return;
+  // Only consume Escape inside the coachmark itself. Canvas selection and
+  // other shortcuts keep their normal behavior while the guide is dismissed.
+  if(card.contains(e.target)){e.preventDefault();e.stopPropagation()}
+  finish();
  },{capture:true});
  document.addEventListener('visibilitychange',update);
  window.addEventListener('resize',update);
