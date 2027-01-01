@@ -21,8 +21,9 @@ for(const [i,engine] of [chromium,webkit].entries())test('bundled Я счита�
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin);await page.click('#demo');await page.waitForURL(/board\.html/);allowed.add(new URL(page.url()).origin);
   await page.waitForFunction(()=>document.querySelectorAll('article.ready').length===15&&[...document.querySelectorAll('iframe')].every(f=>f.contentDocument.querySelectorAll('[data-tx-id]').length>=4),{},{timeout:35000});
+  await page.waitForFunction(()=>[...document.querySelectorAll('iframe')].every(f=>f.contentDocument.querySelector('.balance-today')?.textContent.replace(/\s/g,'').includes('1060₽')),{},{timeout:10000});
   const balances=await page.evaluate(()=>[...document.querySelectorAll('iframe')].map(f=>({width:f.contentWindow.innerWidth,text:f.contentDocument.querySelector('.balance-today')?.textContent,count:f.contentDocument.querySelectorAll('[data-tx-id]').length})));
-  assert.equal(balances.length,15);assert.ok(balances.every(s=>s.count===4&&s.text.replace(/\s/g,'').includes('1060₽')));assert.ok(balances.some(s=>s.width>=1024));
+  console.log('demo balances',engine.name(),balances);assert.equal(balances.length,15);assert.ok(balances.every(s=>s.count===4&&s.text.replace(/\s/g,'').includes('1060₽')));assert.ok(balances.some(s=>s.width>=1024));
   const frame=page.frameLocator('iframe').first();const amount=frame.locator('.amount-input-container');
   assert.equal(await amount.count(),1);
   // Real released app: open settings and navigate, then select a category.
@@ -33,7 +34,7 @@ for(const [i,engine] of [chromium,webkit].entries())test('bundled Я счита�
   await frame.locator('#categoriesFlexContainer').getByText('Кафе и рестораны',{exact:false}).first().click();
   await frame.locator('#sendButton').click();
   await frame.locator('[data-tx-id]').nth(4).waitFor();
-  assert.ok(await frame.locator('.balance-today').innerText().then(s=>s.replace(/\s/g,'').includes('1035₽')));
+  await frame.locator('.balance-today').evaluate(el=>new Promise((resolve,reject)=>{let n=0;const timer=setInterval(()=>{if(el.textContent.replace(/\s/g,'').includes('1035₽')){clearInterval(timer);resolve()}else if(++n>80){clearInterval(timer);reject(Error(el.textContent))}},50)}));
   await frame.locator('.settings-button').click();
   await frame.locator('#settingsScreen[aria-hidden="false"]').waitFor();
   assert.equal(await frame.locator('#dataBackupButton').isVisible(),false);
