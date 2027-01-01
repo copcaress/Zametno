@@ -2,7 +2,7 @@ import {randomBytes,createHash} from 'node:crypto';
 import {mkdir,open,rename,unlink} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {join} from 'node:path';
-import {homedir} from 'node:os';
+import {userStateDir} from './scripts/state-paths.mjs';
 import {z} from 'zod';
 import {localURL} from './live.mjs';
 
@@ -33,7 +33,7 @@ export function scenarioStore({project,origin},permissions){
    const rules=policy.parse(permissions);
    check(rules.project===project&&rules.origin===origin&&new URL(localURL(origin)).origin===origin);
    const id=createHash('sha256').update(JSON.stringify([origin,project])).digest('hex');
-   const dir=join(process.env.XDG_STATE_HOME||join(homedir(),'.local','state'),'zametno','scenarios',id);
+   const dir=join(userStateDir(),'scenarios',id);
    const file=join(dir,'set.json');
    function validate(raw){
      try{

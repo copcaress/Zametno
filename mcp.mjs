@@ -7,14 +7,17 @@ import {z} from 'zod';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
+import {openBrowser} from './scripts/open-browser.mjs';
 import {engines, auditDocument, extractWidths, heightFor} from './scanner.mjs';
 import AxeBuilder from '@axe-core/playwright';
 import jpeg from 'jpeg-js';
 import pixelmatch from 'pixelmatch';
 import {PNG} from 'pngjs';
 const run=promisify(execFile);
-const origin=process.env.ZAMETNO_TEST_ORIGIN||'http://127.0.0.1:53780';
-const launcher=fileURLToPath(new URL('./Запустить.command',import.meta.url));
+const configuredPort=process.env.ZAMETNO_PORT||'53780';
+if(!/^\d{1,5}$/.test(configuredPort)||Number(configuredPort)<1024||Number(configuredPort)>65535)throw Error('ZAMETNO_PORT must be an integer from 1024 to 65535');
+const origin=process.env.ZAMETNO_TEST_ORIGIN||'http://127.0.0.1:'+Number(configuredPort);
+const launcher=fileURLToPath(new URL('./scripts/session.mjs',import.meta.url));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const idSchema=z.string().regex(/^[a-f0-9]{16}$/);
 const width=z.number().int().min(240).max(2560);
@@ -30,9 +33,11 @@ const readOnly={readOnlyHint:true,destructiveHint:false,openWorldHint:true};
 const localWrite={readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true};
 let starting;
 async function ensure(){
-  if(await fetch(origin+'/api/health',{signal:AbortSignal.timeout(2000)}).then(r=>r.json()).then(r=>r.instance===instance).catch(()=>false))return;
+  if(await fetch(origin+'/api/health',{signal:AbortSignal.timeout(2000),redirect:'error'}).then(r=>r.json()).then(r=>r.name==='zametno'&&r.version===version&&r.instance===instance).catch(()=>false))return;
   if(process.env.ZAMETNO_TEST_ORIGIN)throw Error('Test server unavailable');
-  starting??=run('/bin/bash',[launcher,'--no-open'],{timeout:15000}).finally(()=>{starting=null});
+  const env={...process.env};delete env.PORT;
+  if(process.env.ZAMETNO_PORT)env.PORT=configuredPort;
+  starting??=run(process.execPath,[launcher,'start','--no-open'],{timeout:30000,env}).finally(()=>{starting=null});
   await starting;
 }
 async function api(path,body){
@@ -260,13 +265,13 @@ tool('open_live_workspace','Open the current local dev project in a browser dash
     const ws=await api('/api/boards',{url,project:a.project,count:a.count});
     let opened=false;
     if(a.open!==false&&!process.env.ZAMETNO_TEST_ORIGIN){
-      try{await run('/usr/bin/open',[ws.dashboard],{timeout:5000});opened=true}catch{}
+      try{opened=await openBrowser(ws.dashboard)}catch{}
     }
     return result({...ws,opened,next:'Show dashboard link. get_live_state reads the board after it opens.'});
   }
   if(a.count!==undefined)throw Error('count requires browser mode');
   const ws=await api('/api/live',{url,project:a.project,panes:a.panes});const dashboard=origin+'/live.html?id='+ws.id;
-  let opened=false;if(a.open!==false&&!process.env.ZAMETNO_TEST_ORIGIN){try{await run('/usr/bin/open',[dashboard],{timeout:5000});opened=true}catch{}}
+  let opened=false;if(a.open!==false&&!process.env.ZAMETNO_TEST_ORIGIN){try{opened=await openBrowser(dashboard)}catch{}}
   return result({id:ws.id,project:ws.project,url:ws.url,dashboard,opened,panes:ws.panes,next:'Show dashboard to user as a clickable local link (or open via local browser tool). Keep project dev server running. The user can interact directly with each pane.'});
 });
 await server.connect(new StdioServerTransport());

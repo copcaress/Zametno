@@ -2,7 +2,7 @@ import {scenarioStore} from './scenarios.mjs';
 import http from 'node:http';
 import https from 'node:https';
 import {createHash,randomBytes} from 'node:crypto';
-import {homedir} from 'node:os';
+import {userStateDir} from './scripts/state-paths.mjs';
 import {join} from 'node:path';
 import {mkdir,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
 import {localURL} from './live.mjs';
@@ -84,7 +84,7 @@ function allowed(b,req){
 }
 const digest=value=>createHash('sha256').update(value).digest('hex');
 function preferences(b,kind="ignored"){
- return join(process.env.XDG_STATE_HOME||join(homedir(),'.local','state'),'zametno',kind,digest(JSON.stringify([b.target.origin,b.project])));
+ return join(userStateDir(),kind,digest(JSON.stringify([b.target.origin,b.project])));
 }
 function dimensions(items){
  const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;

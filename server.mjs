@@ -2,6 +2,7 @@ import {analyzeSignals} from './signals.mjs';
 import {compareVision} from './vision.mjs';
 import {scenarioAction,takeSelection,boardState,createBoard,closeBoards,closeBoard,reveal} from './boards.mjs';
 import {instance,version} from './identity.mjs';
+import {reportsDirectory} from './scripts/state-paths.mjs';
 import http from 'node:http';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -11,7 +12,11 @@ import {createLive,liveInfo,liveAction,liveFrame,closeAllLive} from './live.mjs'
 import {engines,extractWidths,planWidths,heightFor,scan,compareLayouts,MAX_WIDTHS} from './scanner.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.PORT||53780), origin=`http://127.0.0.1:${port}`;
-const reports=process.env.ZAMETNO_REPORTS_DIR?path.resolve(process.env.ZAMETNO_REPORTS_DIR):path.join(root,'reports');await fs.mkdir(reports,{recursive:true});
+const reports=reportsDirectory(root);await fs.mkdir(reports,{recursive:true,mode:0o700});
+const managedToken=/^[a-f0-9]{64}$/.test(process.env.ZAMETNO_MANAGED_TOKEN||'')?Buffer.from(process.env.ZAMETNO_MANAGED_TOKEN,'hex'):null;
+// The capability is used only by the local launcher, never by browser code.
+// Do not pass it on to browser or other child processes.
+delete process.env.ZAMETNO_MANAGED_TOKEN;
 const jobs=new Map();let active=null,closing=false;
 // A completed report must remain available if the local service restarts.
 async function latestReport(){
@@ -110,6 +115,18 @@ async function reviewAction(kind,action,body){
 const server=http.createServer(async(req,res)=>{try{
   if(![new URL(origin).host,`localhost:${port}`].includes(req.headers.host))return json(res,403,{error:'Только localhost'});
   const u=new URL(req.url,origin),p=u.pathname;
+  if(p==='/api/session-control'){
+    // Unmanaged (foreground/legacy) servers cannot be stopped through HTTP.
+    // Origin and Fetch Metadata are rejected even when same-origin; a browser
+    // must not exercise this private launcher operation.
+    const auth=req.headers.authorization;
+    const value=typeof auth==='string'&&/^Bearer [a-f0-9]{64}$/.test(auth)?Buffer.from(auth.slice(7),'hex'):null;
+    if(!managedToken||req.headers.origin!==undefined||req.headers['sec-fetch-site']!==undefined||!value||!crypto.timingSafeEqual(value,managedToken))return json(res,403,{error:'Недоступно'});
+    if(req.method==='GET')return json(res,200,{owned:true,instance});
+    if(req.method!=='POST')return json(res,405,{error:'Метод не поддерживается'});
+    res.once('finish',shutdown);
+    return json(res,200,{ok:true,instance});
+  }
   if(req.method==='POST'){
     if(req.headers.origin&&![origin,`http://localhost:${port}`].includes(req.headers.origin))return json(res,403,{error:'Только локальный интерфейс'});
     const route=p.match(/^\/api\/(vision|signals)\/(preview|approve|take)$/);
@@ -166,4 +183,5 @@ if(!process.env.PORT){
  }catch(e){if(e.code!=='ENOENT')console.warn('Board handoff:',e.message)}
 }
 server.listen(port,'127.0.0.1',()=>console.log('Zametno: '+origin));
-for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{if(closing)return;closing=true;const j=jobs.get(active);if(j)j.cancelled=true;closeBoards();void closeAllLive().finally(()=>server.close(()=>process.exit(0)));setTimeout(()=>process.exit(0),2000).unref()});
+function shutdown(){if(closing)return;closing=true;const j=jobs.get(active);if(j)j.cancelled=true;closeBoards();void closeAllLive().finally(()=>server.close(()=>process.exit(0)));setTimeout(()=>process.exit(0),2000).unref()}
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,shutdown);
