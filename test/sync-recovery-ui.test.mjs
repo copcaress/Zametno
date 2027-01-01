@@ -55,7 +55,9 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      await page.evaluate(()=>{frames[1].document.querySelector('#rail').scrollLeft=0});
      await page.selectOption('#alignSource','');await page.selectOption('#alignSource','1');
      await page.locator('#membership').click();
-     assert.equal(await page.locator('#paneSync').isVisible(),false);
+     assert.equal(await page.locator('#paneSync').evaluate(el=>el.open),false);
+     assert.equal(await page.locator('#paneSync').evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+     await page.locator('#paneSync').waitFor({state:'hidden'});
      assert.match(await page.locator('.row-main').last().innerText(),/Только вручную/);
      assert.equal(await recovery.innerText(),'Вернуть в синхронизацию');
      // Independent screen changes are not sent back to other screens.
