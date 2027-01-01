@@ -408,3 +408,75 @@ body.keyboard-motion #catalog nav::before,body.keyboard-motion #catalog nav .ui-
 .brand-dropdown button[role=menuitemradio]:not([aria-checked=true]) svg{visibility:hidden}
 .brand-dropdown button[role=menuitem] svg{stroke:var(--muted-foreground)}
 @media(prefers-reduced-motion:no-preference){.brand-dropdown:not([hidden]):not([data-instant]){animation:brand-menu-in 140ms cubic-bezier(.23,1,.32,1)}@keyframes brand-menu-in{from{opacity:0;transform:scale(.97) translateY(-2px)}to{opacity:1;transform:none}}}
+
+/* Proximity: one gutter for panel groups, smaller distances within each group
+   than between groups. Keep tool targets and iframe geometry unchanged. */
+#screenPanel{--panel-gutter:var(--space-4)}
+#screenPanel .sidebar-top,#screenPanel .board-footer,#findings{padding-inline:var(--panel-gutter)}
+#catalog .top h2{gap:6px}
+#devices{padding-inline:calc(var(--panel-gutter) - var(--space-2))}
+#devices .row .row-main{padding-inline:3px}
+#findings .finding-group-note{margin-bottom:var(--space-2)}
+#findings .finding-status{padding-inline:0;margin-inline:0}
+#findings .finding-selected{margin-top:var(--space-2);margin-bottom:var(--space-3)}
+
+/* The six dock controls read as three pairs, with more air at the dividers. */
+.board-tools{gap:6px}
+.board-tools .tool-group+.tool-group{padding-inline-start:6px}
+#sync{border-color:transparent;box-shadow:none}
+#sync[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+@media(hover:hover) and (pointer:fine){#sync[aria-pressed=true]:hover{background:var(--primary-hover);color:var(--primary-foreground)}}
+
+/* The element heading and dimensions are a unit; the three actions are a unit;
+   the disclosure is another, separated by the line and a larger gap. */
+#inspection{padding:var(--space-4);gap:var(--space-3)}
+.probe-heading-line{align-items:center}
+#probeContext,#probeHelp{margin-top:2px}
+#probeActions,.probe-secondary{gap:6px}
+#probeDetails{margin-top:var(--space-2)}
+#probeDetails summary{padding-block:var(--space-2) var(--space-1)}
+#probeText{margin-top:var(--space-1)}
+.defect-compose-heading{align-items:center;margin-bottom:var(--space-3)}
+#defectForm{gap:6px}
+#defectForm .board-details{margin-top:6px}
+.defect-compose-actions{margin-top:6px}
+#comparison{padding:var(--space-4)}
+#comparison .board-details{margin-top:var(--space-3)}
+#forget{margin-top:var(--space-2)}
+
+/* Dialog introductions stay attached to their headings. Related guidance and
+   actions stay close, with a larger break before the final decisions. */
+#package>.ui-dialog-description,#consent>.ui-dialog-description,#paneSync>.ui-dialog-description{margin-top:6px}
+#package #pictures:not(:empty){margin-top:var(--space-3)}
+#package .ui-dialog-actions,#consent .ui-dialog-actions,#paneSync .ui-dialog-actions{margin-top:var(--space-5)}
+#consent .sync-advanced{margin-top:var(--space-3)}
+#consent .option-panel{display:grid;gap:6px}
+#consent .option-panel .form-option{display:flex;gap:6px}
+#consent .option-panel .caution{margin:0}
+#paneSync .sync-recovery-option{margin-top:var(--space-4);gap:var(--space-1)}
+#paneSync .sync-recovery-option .ui-button{margin-top:var(--space-1)}
+#basketEmpty{padding-block:var(--space-5);gap:var(--space-1)}
+#basketItems{margin-top:var(--space-4)}
+#basketActions{gap:6px}
+#basketConsent{margin-bottom:6px}
+#basketActions #basketPrompt{margin-top:6px}
+.brand-menu-heading{padding-block:6px 2px}
+.brand-dropdown [role=separator]{margin-block:5px}
+
+@media(max-width:740px){
+ #screenPanel{--panel-gutter:var(--space-3)}
+ .board-tools{gap:3px}
+ .board-tools .tool-group+.tool-group{padding-inline-start:3px}
+ #inspection,#comparison{padding:var(--space-3)}
+ #package .ui-dialog-actions,#consent .ui-dialog-actions,#paneSync .ui-dialog-actions{margin-top:var(--space-4)}
+}
+@media(pointer:coarse){.brand-dropdown button{min-height:44px}}
+/* Opposing tool panels, rather than stacked hit targets, on a narrow board.
+   Divide the usable workspace if both are open so their controls remain reachable. */
+@media(max-width:740px){
+ body:has(#inspection:not([hidden])):has(#comparison:not([hidden])){--paired-popover-room:calc((100dvh - var(--bar) - var(--dock-space) - 32px)/2)}
+ body:not(.wide):has(#inspection:not([hidden])):has(#comparison:not([hidden])){--paired-popover-room:calc((100dvh - var(--bar) - var(--drawer) - var(--dock-space) - 32px)/2)}
+ body:has(#comparison:not([hidden])) #inspection:not([hidden]){max-height:min(46vh,var(--paired-popover-room))}
+ body:has(#inspection:not([hidden])) #comparison:not([hidden]){max-height:min(48vh,var(--paired-popover-room));width:min(348px,calc(100vw - 24px));right:var(--space-3)}
+ body:has(#inspection:not([hidden]):not(.above)) #comparison:not([hidden]){top:calc(var(--bar) + 8px);bottom:auto}
+}
