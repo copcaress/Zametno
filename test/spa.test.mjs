@@ -163,7 +163,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      const pending=async()=>{
        await page.evaluate(()=>frames[1].document.querySelector('#act').disabled=true);
        await first.locator('#act').click();
-       await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('ожидают 1'));
+       await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('ожидаем: 1'));
      };
      const release=async()=>{
        await page.evaluate(()=>frames[1].document.querySelector('#act').disabled=false);
@@ -179,7 +179,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
        await page.waitForFunction(()=>document.querySelectorAll('article.ready').length===3);
      };
      await pending();await reload(1);await release();
-     await page.waitForFunction(()=>!document.querySelector('#status').textContent.includes('ожидают'));
+     await page.waitForFunction(()=>!document.querySelector('#status').textContent.includes('ожидаем:'));
      await pending();await reload(0);await release();
      await pending();await page.click('#sync');await enable();await release();
 
