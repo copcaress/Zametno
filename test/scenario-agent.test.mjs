@@ -87,7 +87,7 @@ for(const engine of [chromium,webkit])test('scenario MCP '+engine.name(),{timeou
    assert.equal(preview.panels.length,15);assert.equal(preview.revision,revision);
    assert.deepEqual(preview.scenarios,[item]);
    await page.click('#scenarioReview button:first-of-type');
-   return (await page.innerText('#scenarioReview output')).split(' · ').at(-1);
+   return (await page.innerText('#scenarioReview output')).match(/[a-f0-9]{32}$/)?.[0];
   };
   await run('0'.repeat(32),true);
   const revoked=await review();await page.keyboard.press('Escape');await run(revoked,true);
