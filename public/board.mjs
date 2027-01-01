@@ -426,6 +426,7 @@ function side(open){
  aside.hidden=!open;document.body.classList.toggle('wide',!open);
  if(!open)$('#issues').setAttribute('aria-pressed','false');
  $('#sidebar').setAttribute('aria-pressed',String(open));
+ $('#sidebar').setAttribute('aria-expanded',String(open));
 }
 function inspector(open){
  diagnostics.hidden=!open;catalog.hidden=open;side(true);
@@ -1281,7 +1282,7 @@ new ResizeObserver(()=>{
 const tip=document.createElement('div');
 tip.id='toolTip';tip.className='ui-tooltip';tip.setAttribute('role','tooltip');tip.setAttribute('aria-hidden','true');document.body.append(tip);
 const TIP_DELAY=270,TIP_GRACE=150,TIP_EXIT=125;
-let owner=null,pendingOwner=null,source=null,openTimer=0,closeTimer=0,coolTimer=0,warm=false,keyboardInput=true;
+let owner=null,pendingOwner=null,source=null,openTimer=0,closeTimer=0,coolTimer=0,warm=false,warmGroup=null,keyboardInput=true;
 function describe(button,add){
  if(!button)return;
  const ids=new Set((button.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));
@@ -1312,9 +1313,10 @@ function hideTip(immediate=false){
  describe(owner,false);owner=null;source=null;
  tip.toggleAttribute('data-instant',immediate);tip.classList.remove('visible');tip.setAttribute('aria-hidden','true');
  warm=!immediate&&wasWarm;
+ if(!warm)warmGroup=null;
  if(warm){
    if(matchMedia('(prefers-reduced-motion: reduce)').matches)warm=false;
-   else coolTimer=setTimeout(()=>{warm=false;coolTimer=0},TIP_EXIT);
+   else coolTimer=setTimeout(()=>{warm=false;warmGroup=null;coolTimer=0},TIP_EXIT);
  }
 }
 function revealTip(button,instant,kind){
@@ -1322,13 +1324,15 @@ function revealTip(button,instant,kind){
  const text=caption(button);
  if(!text||button.hidden||button.disabled||!button.getClientRects().length){hideTip(true);return}
  if(owner!==button)describe(owner,false);
- owner=button;source=kind;warm=true;
+ owner=button;source=kind;warm=true;warmGroup=button.closest('.board-tools')||toolbar;
  tip.toggleAttribute('data-instant',instant);tip.textContent=text;placeTip(button);
  describe(button,true);tip.setAttribute('aria-hidden','false');tip.classList.add('visible');
 }
 function showTip(button,kind){
  caption(button);clearOpen();clearClose();
- if(kind==='focus'||warm){revealTip(button,true,kind);return}
+ const group=button.closest('.board-tools')||toolbar;
+ if(kind==='focus'||(warm&&warmGroup===group)){revealTip(button,true,kind);return}
+ if(warm&&warmGroup!==group)hideTip(true);
  pendingOwner=button;
  openTimer=setTimeout(()=>{if(pendingOwner===button)revealTip(button,false,kind)},TIP_DELAY);
 }

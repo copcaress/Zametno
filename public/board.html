@@ -26,13 +26,13 @@
    <button id="issues" class="ui-button" data-variant="ghost" data-size="sm" aria-label="Замечания · 0" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4m0 4h.01M10.3 4.9 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.9a2 2 0 0 0-3.4 0Z"/></svg><span><span class="tool-label">Замечания · </span><span id="issueCount">0</span></span></button>
    <button id="basket" class="ui-button" data-variant="ghost" data-size="sm" aria-label="Дефекты · 0" title="Сохранённые дефекты"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h10l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M14 3v5h5M8 12h8m-8 4h6"/></svg><span><span class="tool-label">Дефекты · </span><span id="defectCount">0</span></span></button>
   </div>
-  <button id="sidebar" class="ui-button" data-variant="ghost" data-size="icon" title="Список экранов" aria-label="Список экранов" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/></svg></button>
  </div>
  <div class="board-context ui-button-group" role="group" aria-label="Выбранные экраны">
   <button id="resetSize" class="ui-button" data-variant="outline" data-size="sm" hidden>Вернуть размер</button>
   <button id="compare" class="ui-button" data-variant="outline" data-size="sm" hidden>Сравнить</button>
   <button id="all" class="ui-button" data-variant="secondary" data-size="sm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h17"/></svg><span>Все экраны</span></button>
  </div>
+ <button id="sidebar" class="ui-button" data-variant="ghost" data-size="icon" title="Список экранов" aria-label="Список экранов" aria-pressed="true" aria-expanded="true" aria-controls="screenPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/></svg></button>
 </header>
 <div id="inspection" class="ui-popover" hidden>
  <div id="probeHeading"><div class="probe-heading-line"><h2 id="probeTitle">Выберите элемент</h2><span id="probePinned" class="ui-badge" data-variant="success" hidden>Закреплено</span></div><p id="probeContext" class="ui-hint" hidden></p><p id="probeHelp" class="ui-hint">Нажмите на элемент, чтобы закрепить. Esc — выход.</p></div>
@@ -74,7 +74,7 @@
 <form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline">Отмена</button><button type="button" class="ui-button primary" id="approve">Разрешить передачу</button></form>
 </dialog>
 <div id="canvas" tabindex="-1" aria-label="Холст"><main aria-label="Живые экраны"></main></div>
-<aside class="ui-panel" aria-label="Экраны и диагностика">
+<aside id="screenPanel" class="ui-panel" aria-label="Экраны и диагностика">
  <section id="catalog" class="sidebar-section" aria-labelledby="catalogTitle">
   <div class="sidebar-top">
    <div class="top"><h2 id="catalogTitle">Экраны <span id="total" class="ui-badge" data-variant="outline"></span></h2><button id="add" class="ui-button" data-variant="outline" data-size="sm" title="Добавить экран"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Добавить</button></div>

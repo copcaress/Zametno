@@ -65,10 +65,13 @@ for(const engine of [chromium,webkit])test(engine.name()+' toolbar tooltip delay
  assert.equal(await page.locator('#reload').getAttribute('aria-describedby'),'other-description');
  assert.equal(await page.locator('#toolTip').count(),1);
  // No invisible intermediate state on quick successive hovers.
- for(const id of ['#issues','#basket','#sidebar','#sync']){
+ for(const id of ['#issues','#basket','#sync']){
    await page.hover(id);assert.equal((await state()).visible,true);assert.equal((await state()).instant,true);assert.equal((await state()).owner,id.slice(1));
  }
  assert.equal(await page.evaluate(()=>tipTrace.filter(e=>e.kind==='mutation'&&!e.visible).length),0);
+ // A panel control is no longer a neighbouring canvas tool. It starts cold.
+ await page.hover('#sidebar');await page.waitForTimeout(70);assert.equal((await state()).visible,false);
+ await waitOpen();assert.equal((await state()).instant,false);assert.equal((await state()).owner,'sidebar');
  await page.mouse.move(4,300);await page.waitForFunction(()=>document.querySelector('#toolTip').getAttribute('aria-hidden')==='true');
  assert.equal((await state()).duration,125);await waitClosed();await page.waitForTimeout(160);
  assert.equal((await state()).owners,0);
