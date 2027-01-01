@@ -33,7 +33,7 @@ async function scan(dir,dependency=false){
  for(const ent of await readdir(dir,{withFileTypes:true})){
   const name=ent.name,dep=dependency||name==='node_modules';
   assert(!['.DS_Store','.lab-dev','.git','.env'].includes(name)&&!name.startsWith('._'),`Unexpected private/system file: ${name}`);
-  assert(dep||!/^roadmap(?:\.|$)/i.test(name),'Roadmap must not be included in a release');
+  assert(dep||!/roadmap/i.test(name),'Roadmap must not be included in a release');
   assert(ent.isFile()||ent.isDirectory(),`Unexpected link/special file: ${name}`);
   if(ent.isDirectory()&&!dep)await scan(join(dir,name),dep);
  }
@@ -45,6 +45,7 @@ const output=join(work,'output');await mkdir(output);
 try{
  // The source is extracted from git archive; node_modules was installed by the caller for acceptance only.
  await scan(source);
+ execute(python,[script,'verify-source',sourceTar,source,opt['source-sha']]);
  let runtime=opt['node-archive']?resolve(opt['node-archive']):join(work,pin.name);
  if(!opt['node-archive']){
   const response=await fetch(`https://nodejs.org/dist/v${pinData.version}/${pin.name}`,{redirect:'error',signal:AbortSignal.timeout(180000)});

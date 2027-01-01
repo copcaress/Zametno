@@ -2,6 +2,8 @@
 """Deterministic POSIX archive for a sealed local release bundle."""
 import argparse
 import gzip
+import hashlib
+import os
 import stat
 import tarfile
 import zipfile
@@ -94,6 +96,55 @@ def unpack(archive, dest, name):
         tar.extractall(dest)
 
 
+
+def stream_sha256(stream):
+    digest = hashlib.sha256()
+    while True:
+        data = stream.read(1024 * 1024)
+        if not data:
+            return digest.hexdigest()
+        digest.update(data)
+
+
+def verify_source(archive, source, commit):
+    """The exported checkout is byte-for-byte its immutable git archive.
+    Only runner-installed node_modules is outside the tracked source set.
+    """
+    expected = set()
+    with tarfile.open(archive, 'r:') as tar:
+        if tar.pax_headers.get('comment') != commit:
+            raise ValueError('Git archive commit comment does not match candidate SHA')
+        for member in tar.getmembers():
+            p = clean_name(member.name)
+            if any('roadmap' in x.casefold() for x in p.parts):
+                raise ValueError('Roadmap must not be included in a release')
+            if member.isdir():
+                continue
+            if not member.isfile() or p in expected:
+                raise ValueError(f'Unexpected source archive member: {member.name}')
+            expected.add(p)
+            local = source.joinpath(*p.parts)
+            if not local.is_file() or local.is_symlink():
+                raise ValueError(f'Source member missing or not a regular file: {member.name}')
+            with tar.extractfile(member) as original, local.open('rb') as current:
+                if stream_sha256(original) != stream_sha256(current):
+                    raise ValueError(f'Source file changed after git archive: {member.name}')
+    actual = set()
+    for directory, dirs, files in os.walk(source):
+        if Path(directory) == source and 'node_modules' in dirs:
+            dirs.remove('node_modules')
+        for name in files:
+            path = Path(directory) / name
+            p = clean_name(path.relative_to(source).as_posix())
+            if path.is_symlink():
+                raise ValueError(f'Unexpected symlink in source: {p}')
+            actual.add(p)
+        for name in dirs:
+            if (Path(directory) / name).is_symlink():
+                raise ValueError('Unexpected directory symlink in source')
+    if actual != expected:
+        raise ValueError('Tracked files in source archive and exported checkout differ')
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='command', required=True)
@@ -105,8 +156,14 @@ if __name__ == '__main__':
     extract.add_argument('archive', type=Path)
     extract.add_argument('destination', type=Path)
     extract.add_argument('name')
+    verify = sub.add_parser('verify-source')
+    verify.add_argument('archive', type=Path)
+    verify.add_argument('source', type=Path)
+    verify.add_argument('commit')
     a = ap.parse_args()
-    if a.command == 'pack':
+    if a.command == 'verify-source':
+        verify_source(a.archive, a.source, a.commit)
+    elif a.command == 'pack':
         pack(a.bundle, a.archive, a.epoch)
     else:
         unpack(a.archive, a.destination, a.name)
