@@ -70,7 +70,7 @@ async function atomic(c,path,bytes,{expected,mode=0o600}={}){
 }
 async function writeJson(c,path,data,old){return atomic(c,path,JSON.stringify(data,null,2)+'\n',{expected:old.raw,mode:old.mode});}
 function validOwner(c,owner){
-  return obj(owner)&&owner.schema===1&&owner.client===c.client&&owner.config===c.config&&obj(owner.entry)&&Array.isArray(owner.skills)&&owner.skills.every(x=>obj(x)&&skillSlug.test(x.name)&&typeof x.digest==='string'&&/^[a-f0-9]{64}$/.test(x.digest));
+  return obj(owner)&&owner.schema===1&&owner.client===c.client&&owner.config===c.config&&equivalentEntry(owner.entry,c.entry)&&Array.isArray(owner.skills)&&owner.skills.every(x=>obj(x)&&skillSlug.test(x.name)&&typeof x.digest==='string'&&/^[a-f0-9]{64}$/.test(x.digest));
 }
 function equivalentEntry(a,b){
   if(!obj(a)||!obj(b))return false;
@@ -123,6 +123,7 @@ async function readOwner(c){
 }
 export function planClient(options){
   const c=context(options);
+  if(c.client==='copilot'&&process.env.COPILOT_HOME)throw Error('Custom Copilot profile: use the client UI and manual instructions.');
   return {client:c.client,scope:'user',config:c.config,entry:c.entry,skillsDirectory:c.skills,...(c.variant.native?{nativeCommand:[c.claudeCli,...nativeArgs(c,'install')]}:{}),applyRequired:true,notes:'Install the trusted shared runtime first. Client connection and approval are separate. No credentials or permissions are configured.'};
 }
 export async function inspectClient(options){
@@ -135,7 +136,7 @@ export async function inspectClient(options){
 }
 async function mutate(options,action){
   if(!options.apply)throw Error('No changes made. Run plan then repeat with --apply after the user approves this client.');
-  const c=context(options);if(options.runtimeDir&&action==='install')throw Error('Install requires the stable shared runtime, not a custom entry point.');
+  const c=context(options);if(c.client==='copilot'&&process.env.COPILOT_HOME)throw Error('Custom Copilot profile: use the client UI and manual instructions.');if(options.runtimeDir&&action==='install')throw Error('Install requires the stable shared runtime, not a custom entry point.');
   await verifyPath(c,c.lock);await mkdir(dirname(c.lock),{recursive:true,mode:0o700});
   try{await mkdir(c.lock,{mode:0o700});}catch(e){if(e.code==='EEXIST')throw Error('Registration already running or interrupted. Inspect the lock and client settings before retrying.');throw e;}
   let uncertain=false;const rollbacks=[];

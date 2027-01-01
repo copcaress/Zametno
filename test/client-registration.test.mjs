@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,readFile,writeFile,rm,symlink,stat} from 'node:fs/promises';
+import {copyFile,mkdtemp,mkdir,readFile,writeFile,rm,symlink,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -11,8 +11,8 @@ async function fixture(t){
   t.after(()=>rm(home,{recursive:true,force:true}));
   const shared=join(home,'.local','share','zametno');
   await mkdir(shared,{recursive:true});
-  await symlink(root,join(shared,'runtime'),'dir');
-  await symlink(process.execPath,join(shared,process.platform==='win32'?'node.exe':'node'),'file');
+  await symlink(root,join(shared,'runtime'),process.platform==='win32'?'junction':'dir');
+  if(process.platform==='win32')await copyFile(process.execPath,join(shared,'node.exe'));else await symlink(process.execPath,join(shared,'node'),'file');
   return {home,shared};
 }
 const read=async p=>JSON.parse(await readFile(p,'utf8'));
@@ -49,8 +49,8 @@ test('ownership collision, modified skill, non-JSON and symbolic config fail wit
   const existing={mcpServers:{zametno:plan.entry}};await set(plan.config,existing);
   await assert.rejects(registerClient(opts),/not owned/);await assert.rejects(unregisterClient(opts),/not owned/);assert.deepEqual(await read(plan.config),existing);
   await writeFile(plan.config,'{ /* user comment */ }');await assert.rejects(registerClient(opts),/strict JSON/);assert.equal(await readFile(plan.config,'utf8'),'{ /* user comment */ }');
-  await rm(plan.config);const foreign=join(home,'foreign.json');await set(foreign,{});await symlink(foreign,plan.config);
-  await assert.rejects(registerClient(opts),/symbolic link/);assert.deepEqual(await read(foreign),{});await rm(plan.config);
+  await rm(plan.config);const foreign=join(home,'foreign.json');await set(foreign,{});if(process.platform!=='win32'){await symlink(foreign,plan.config);
+  await assert.rejects(registerClient(opts),/symbolic link/);assert.deepEqual(await read(foreign),{});await rm(plan.config);}
   await registerClient(opts);const state=await read(join(home,'.local/share/zametno/client-registrations/cursor.json'));
   const skill=join(plan.skillsDirectory,state.skills[0].name,'SKILL.md');await writeFile(skill,'manual custom instruction');
   assert.equal((await inspectClient(opts)).state,'changed');await assert.rejects(unregisterClient(opts),/not owned/);assert.equal(await readFile(skill,'utf8'),'manual custom instruction');assert.deepEqual((await read(plan.config)).mcpServers.zametno,plan.entry);

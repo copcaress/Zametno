@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
-import {mkdtemp,mkdir,readFile,rm,symlink} from 'node:fs/promises';
+import {copyFile,mkdtemp,mkdir,readFile,rm,symlink} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
@@ -54,7 +54,7 @@ const data=r=>{assert.equal(r.isError??false,false,r.content?.[0]?.text);return 
 test('two installed-format clients use one real server; separate projects, errors, close/reconnect, no readiness before opening', {timeout:40_000},async t=>{
   const home=await mkdtemp(join(tmpdir(),'zametno-contract-'));
   const shared=join(home,'.local/share/zametno');await mkdir(shared,{recursive:true});
-  await symlink(root,join(shared,'runtime'),'dir');await symlink(process.execPath,join(shared,process.platform==='win32'?'node.exe':'node'),'file');
+  await symlink(root,join(shared,'runtime'),process.platform==='win32'?'junction':'dir');if(process.platform==='win32')await copyFile(process.execPath,join(shared,'node.exe'));else await symlink(process.execPath,join(shared,'node'),'file');
   const portReservation=await listen((_,res)=>res.end());const port=portReservation.address().port;await new Promise(r=>portReservation.close(r));const url='http://127.0.0.1:'+port;
   const project=await listen((_,res)=>{res.setHeader('content-type','text/html');res.end('<!doctype html><meta name="viewport" content="width=device-width"><button style="height:40px">Test fixture</button>')});
   const env={...process.env,PORT:String(port),ZAMETNO_REPORTS_DIR:join(home,'reports'),XDG_STATE_HOME:join(home,'state'),ZAMETNO_TEST_ORIGIN:url,HOME:home,USERPROFILE:home};
