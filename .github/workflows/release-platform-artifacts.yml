@@ -103,6 +103,15 @@ jobs:
           Set-Location $env:ZAM_RELEASE_SOURCE
           node node_modules/playwright/cli.js install chromium webkit
           if ($LASTEXITCODE -ne 0) { throw 'Browser setup failed' }
+      - name: Native session and state privacy regression gate
+        shell: pwsh
+        run: |
+          Set-Location $env:ZAM_RELEASE_SOURCE
+          $tests = @('test/session.test.mjs', 'test/scenarios.test.mjs')
+          if (Test-Path 'test/windows-private-state.test.mjs') { $tests += 'test/windows-private-state.test.mjs' }
+          elseif ('${{ matrix.platform }}' -eq 'win32') { throw 'Windows portable privacy checks missing from candidate source' }
+          node --test --test-concurrency=1 @tests
+          if ($LASTEXITCODE -ne 0) { throw 'Native privacy/session regression gate failed' }
       - name: Build, round-trip the archive, and verify exact extracted package
         shell: pwsh
         run: |

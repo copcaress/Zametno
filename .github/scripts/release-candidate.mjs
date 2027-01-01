@@ -74,7 +74,7 @@ try{
   core=JSON.parse(await readFile(join(output,'platform-installed-core.json'),'utf8'));
  }
  assert.equal(core.status,'pass');assert.equal(core.projectVersion,pkg.version);
- assert.equal(core.runtimeNode,`v${pinData.version}`);assert(core.engines.every(e=>e.status==='pass'&&e.readyFramesPerProject===15));
+ assert.equal(core.runtimeNode,`v${pinData.version}`);assert.deepEqual(core.engines.map(e=>e.name).sort(),['chromium','webkit']);assert(core.engines.every(e=>e.status==='pass'&&e.readyFramesPerProject===15));
  const archiveSha256=await digest(archive);
  const record={schema:1,sourceCommit:opt['source-sha'],sourceArchiveSha256:await digest(sourceTar),sourceDateEpoch:epoch,packageLockSha256:await digest(join(source,'package-lock.json')),projectVersion:pkg.version,platform:process.platform,arch:process.arch,runtime:meta.runtimeArchive,runtimeVersion:meta.nodeVersion,archive:basename(archive),archiveSha256,manifestPath:`${bundleName}/manifest.sha256`,manifestSha256,acceptance:'pass',scope:`official bundled Node; extracted ${windows?'portable Windows ZIP (no installer)':'installable POSIX tar.gz'}; synthetic disposable HOME; no real client registration or publication`};
  await writeFile(join(output,'SHA256SUMS'),`${archiveSha256}  ${basename(archive)}\n`);
