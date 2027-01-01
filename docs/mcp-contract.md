@@ -23,7 +23,7 @@ Each exact input schema, optional field, range and annotation comes from `tools/
 | `prepare_scenarios` | live `id`, `raw` | Freeze validated declarative local test set; independent server policy required; no actions. |
 | `run_scenario` | live `id`, `revision`, `scenario`, `code` | One-use user-supplied code for exact approved dashboard run, separate from evidence consent; replaces frames. No blind retries. |
 | `scenario_status` | live `id`, `revision` | Anonymous per-panel results with skip/error reasons; check actual observation and current revision. |
-| `take_live_selection` | live `id` | Only user-approved current Inspector selection; masked diagrams and measured evidence; consent remains separate from scenario. |
+| `take_live_selection` | live `id`; optional paired `defectId` and `code` | Current Inspector selection only when both optional fields are absent. Saved defects require exact user-provided one-use code and stable defect ID from the approved basket request; never substitute a current selection. Returns user description and measured evidence; numeric RGB(A), opacity and disabled state are allowlisted. Masked diagrams only; consent stays separate from a scenario. |
 | `take_signal_review` | `code` | Consume a fresh user-provided one-use code after dashboard review; grouped hypotheses, not verified defects. |
 | `take_visual_review` | `code` | Consume a fresh approved visual review code; masked layout occupancy, not original screenshots. Stable differences require manual interpretation. |
 

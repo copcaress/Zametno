@@ -170,7 +170,7 @@ body:not(.wide) #comparison{right:calc(var(--rail) + 12px)}
 #defectFeedback{width:100%;margin:0;color:var(--success)}
 .defect-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
 .defect-dialog-heading form{flex:none}
-#basketDialog{width:min(440px,calc(100vw - 24px))}
+#basketDialog{width:min(520px,calc(100vw - 24px))}
 #basketEmpty{max-width:none;padding:var(--space-6) var(--space-2)}
 #basketItems{list-style:none;padding:0;max-height:36vh;overflow:auto;overflow-wrap:anywhere;margin:var(--space-3) 0}
 #basketItems:empty{display:none}
@@ -180,6 +180,18 @@ body:not(.wide) #comparison{right:calc(var(--rail) + 12px)}
 .defect-row-meta{font-size:var(--text-xs);color:var(--muted-foreground)}
 .defect-row-description{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:500;line-height:1.45}
 .defect-row .ui-button{flex:none}
+.defect-select{display:flex;align-items:flex-start;gap:var(--space-2);min-width:0;cursor:pointer}
+.defect-select > span{min-width:0;display:grid;gap:var(--space-1)}
+.defect-select input{flex:none;margin-top:3px;accent-color:var(--primary);width:18px;height:18px}
+.defect-packet{margin-top:var(--space-1)}
+.defect-packet pre{max-height:24vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.5 var(--font-mono);background:var(--muted);padding:var(--space-2);border-radius:var(--radius-sm)}
+.defect-pictures{display:flex;gap:var(--space-2);align-items:flex-start}
+.defect-pictures canvas{max-width:48%;max-height:110px;object-fit:contain;border-radius:var(--radius-sm)}
+#chatRequest{width:100%;min-width:0;resize:vertical;overflow-wrap:anywhere}
+#basketActions [disabled]{display:none}
+#basketActions #approveDefects:disabled:not([hidden]){display:inline-flex}
+#basketActions #copyDefects:disabled:not([hidden]){display:inline-flex}
+#basketActions #basketPrompt{margin:0}
 .defect-remove-confirm{display:grid;gap:var(--space-2);width:100%;color:var(--foreground)}
 .defect-remove-actions{display:flex;justify-content:flex-end;gap:var(--space-2);flex-wrap:wrap}
 #basketActions{display:grid;gap:var(--space-2)}

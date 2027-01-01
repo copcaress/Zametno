@@ -36,13 +36,13 @@
 </header>
 <div id="inspection" class="ui-popover" hidden>
  <div id="probeHeading"><div class="probe-heading-line"><h2 id="probeTitle">Выберите элемент</h2><span id="probePinned" class="ui-badge" data-variant="success" hidden>Закреплено</span></div><p id="probeContext" class="ui-hint" hidden></p><p id="probeHelp" class="ui-hint">Нажмите на элемент, чтобы закрепить. Esc — выход.</p></div>
- <div id="probeActions" hidden><button hidden id="queue" class="ui-button primary" aria-expanded="false" aria-controls="defectDialog">Добавить дефект</button><p id="defectFeedback" role="status" class="ui-hint"></p><div class="probe-secondary" role="group" aria-label="Инструменты замера и передачи"><button hidden id="verify" class="ui-button" data-variant="outline" data-size="sm" title="Сохранить замер до правок" aria-label="Сохранить замер до правок">Сохранить замер</button><button hidden id="share" class="ui-button" data-variant="outline" data-size="sm" title="Передать агенту выбранный элемент" aria-label="Передать агенту выбранный элемент">Передать агенту</button></div><details id="probeDetails" class="board-details"><summary>Свойства и похожие элементы</summary><pre id="probeText"></pre></details></div>
+ <div id="probeActions" hidden><button hidden id="queue" class="ui-button primary" aria-expanded="false" aria-controls="defectDialog">Добавить дефект</button><p id="defectFeedback" role="status" class="ui-hint"></p><div class="probe-secondary" role="group" aria-label="Инструменты замера и передачи"><button hidden id="verify" class="ui-button" data-variant="outline" data-size="sm" title="Сохранить замер до правок" aria-label="Сохранить замер до правок">Сохранить замер</button><button hidden id="share" class="ui-button" data-variant="outline" data-size="sm" title="Передать агенту только текущий элемент" aria-label="Передать агенту только текущий элемент">Передать элемент</button></div><details id="probeDetails" class="board-details"><summary>Свойства и похожие элементы</summary><pre id="probeText"></pre></details></div>
  <section id="defectDialog" hidden aria-labelledby="defectTitle">
  <div class="defect-compose-heading"><h2 id="defectTitle">Новый дефект</h2><span id="defectContext" class="ui-hint"></span></div>
  <form id="defectForm">
-  <label class="ui-field"><span class="ui-label">Что исправить?</span><textarea id="defectNote" class="ui-textarea" required maxlength="600" rows="2" placeholder="Например, текст выходит за границы кнопки"></textarea></label>
-  <p id="defectConsent" class="ui-hint">Агент сможет прочитать описание и схему один раз, пока стенд открыт.</p>
-  <p id="defectError" class="ui-hint" role="alert" hidden>Выбор изменился. Скопируйте заметку при необходимости, затем отмените и закрепите элемент заново.</p>
+  <label class="ui-field"><span class="ui-label">Что исправить?</span><textarea id="defectNote" class="ui-textarea" required maxlength="600" rows="2" placeholder="Например, цвет неактивной кнопки отличается на соседних экранах"></textarea></label>
+  <p id="defectConsent" class="ui-hint">Дефект сохранится здесь. Перед отправкой можно проверить описание и данные.</p>
+  <p id="defectError" class="ui-hint" role="alert" hidden>Элемент изменился. Скопируйте описание, затем выберите элемент заново.</p>
   <details id="defectDetails" class="board-details"><summary>Данные для агента</summary><pre id="defectPreview"></pre></details>
   <div class="defect-compose-actions"><button type="button" class="ui-button" data-variant="outline" id="cancelDefect">Отмена</button><button class="ui-button primary" aria-keyshortcuts="Meta+Enter Control+Enter" title="⌘ / Ctrl + Enter">Сохранить</button></div>
  <p id="defectDraftStatus" role="status" class="ui-hint"></p></form>
@@ -53,9 +53,12 @@
  <div id="basketEmpty" class="ui-empty"><strong>Пока нет дефектов</strong><p>Закрепите элемент на холсте и добавьте дефект.</p></div>
  <ol id="basketItems" aria-label="Сохранённые дефекты"></ol>
  <div id="basketActions" hidden>
-  <button type="button" class="ui-button primary" id="copyDefects"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Скопировать запрос для агента</span></button>
-  <p class="ui-hint">Вставьте запрос в чат агента. Он сможет прочитать каждый дефект один раз, пока стенд открыт.</p>
-  <label id="basketPrompt" class="ui-field" hidden><span class="ui-label">Запрос для агента</span><input readonly id="chatRequest" class="ui-input"></label>
+  <p id="basketConsent" class="ui-hint">Выберите дефекты и проверьте данные. Агент получит ваши описания, схемы, размеры и отдельные свойства стиля. Тексты страницы, значения полей и исходные снимки не передаются. Не указывайте личные данные в описании.</p>
+  <button type="button" class="ui-button primary" id="approveDefects">Разрешить передачу</button>
+  <button type="button" class="ui-button" data-variant="outline" id="revokeDefects" hidden>Отозвать доступ</button>
+  <button type="button" class="ui-button primary" id="copyDefects" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Скопировать запрос</span></button>
+  <p class="ui-hint"><span id="basketInstruction">После разрешения скопируйте запрос и отправьте его агенту. Каждый выбранный дефект можно прочитать один раз в течение двух минут.</span></p>
+  <label id="basketPrompt" class="ui-field" hidden><span class="ui-label">Запрос для агента</span><textarea readonly id="chatRequest" class="ui-textarea" rows="3"></textarea></label>
  </div>
  <p id="basketStatus" class="ui-hint" role="status"></p>
  <p id="basketLifetime" class="ui-hint" hidden>После обновления страницы список очистится.</p>
@@ -64,11 +67,11 @@
 <section hidden id="comparison" class="ui-popover"><div role="status" id="verdict"></div><details class="board-details"><summary>Измерения до и после</summary><div id="pair"></div><pre id="numbers"></pre></details><button id="forget" class="ui-button" data-variant="outline" data-size="sm">Сбросить сравнение</button></section>
 <dialog id="package" class="ui-dialog" aria-labelledby="packageTitle">
 <h2 id="packageTitle" class="ui-dialog-title">Передать элемент агенту?</h2>
-<p class="ui-dialog-description">Агент получит схему экрана и элемента, размеры и стили. Тексты, адреса и значения полей не передаются. Зелёным отмечен выбор, исходных пикселей нет.</p>
+<p class="ui-dialog-description">Это данные только текущего элемента, без сохранённых дефектов. Агент получит схемы, размеры и стили. Тексты страницы, адреса, значения полей и исходные снимки не передаются.</p>
 <div id="pictures"></div>
 <details class="board-details" open><summary>Данные для агента</summary><p class="ui-hint">Профиль, позиционный селектор, геометрия, стили, совпадения и правила диагностики, последние действия без значений.</p><pre id="review"></pre></details>
-<p class="ui-hint">Агент сможет прочитать данные один раз в течение 2 минут после закрепления. Изменения на странице отменят доступ.</p>
-<form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline">Отмена</button><button type="button" class="ui-button primary" id="approve">Разрешить одно чтение</button></form>
+<p class="ui-hint">Доступ на одно чтение действует две минуты после выбора. Если страница изменится, доступ отменится.</p>
+<form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline">Отмена</button><button type="button" class="ui-button primary" id="approve">Разрешить передачу</button></form>
 </dialog>
 <div id="canvas" tabindex="-1" aria-label="Холст"><main aria-label="Живые экраны"></main></div>
 <aside class="ui-panel" aria-label="Экраны и диагностика">

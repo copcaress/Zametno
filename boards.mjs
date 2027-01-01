@@ -47,12 +47,18 @@ export function reveal(id,findingId){
  return {queued:true,...b.command};
 }
 // Ask the live tab to revalidate. Neither the preview nor the grant is stored in boardState.
-export async function takeSelection(id){
+export async function takeSelection(id,request={}){
  const b=get(id);
+ const token=/^[a-f0-9]{32}$/;
+ if(!request||typeof request!=='object'||Array.isArray(request)||
+  Object.keys(request).some(k=>!['defectId','code'].includes(k))||
+  ((request.defectId!==undefined||request.code!==undefined)&&
+   !(typeof request.defectId==='string'&&token.test(request.defectId)&&typeof request.code==='string'&&token.test(request.code))))throw Error('Неверные параметры передачи');
+ const selectionRequest=request.defectId?{defectId:request.defectId,proof:createHash("sha256").update(request.code).digest("hex")}:undefined;
  if(b.pending||!boardState(id).connected)throw Error('Стенд занят или недоступен');
  const data=await new Promise(resolve=>{
    const timer=setTimeout(()=>b.pending.finish(null),5000);
-   b.pending={nonce:randomBytes(16).toString('hex'),finish(value){
+   b.pending={nonce:randomBytes(16).toString('hex'),selectionRequest,finish(value){
      clearTimeout(timer);delete b.pending;resolve(value);
    }};
  });
@@ -157,6 +163,10 @@ async function request(b,req,res){
      for await(const part of req){body+=part;if(body.length>65536)return send(res,413,{})}
      const {nonce,data}=JSON.parse(body);
      if(!b.pending||nonce!==b.pending.nonce)return send(res,409,{});
+     const expected=b.pending.selectionRequest;
+     if(data&&((expected&&(data.defectId!==expected.defectId||typeof data.description!=='string'||!data.description.trim()))||(!expected&&(data.defectId!==undefined||data.description!==undefined)))){
+      b.pending.finish(null);return send(res,409,{});
+     }
      b.pending.finish(data);
      return send(res,200,{ok:true});
    }
@@ -176,7 +186,7 @@ async function request(b,req,res){
    }
    if(file==='heartbeat'){
      b.heartbeat=Date.now();
-     return send(res,200,{...b.command,task:req.headers['x-scenario-tab']===b.tab?b.task?.command:undefined,nonce:b.pending?.nonce});
+     return send(res,200,{...b.command,task:req.headers['x-scenario-tab']===b.tab?b.task?.command:undefined,nonce:b.pending?.nonce,selectionRequest:b.pending?.selectionRequest});
    }
    if(file==='state'&&req.method==='POST'&&req.headers.origin===b.origin){
      let size=0;const chunks=[];

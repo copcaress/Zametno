@@ -138,7 +138,7 @@ const server=http.createServer(async(req,res)=>{try{
     const board=p.match(/^\/api\/boards\/([a-f0-9]{16})\/(close|reveal|selection|scenario)$/);
     if(board){
       if(board[2]==='scenario')return json(res,200,await scenarioAction(board[1],await parse(req,70000)));
-      if(board[2]==='selection')return json(res,200,await takeSelection(board[1]));
+      if(board[2]==='selection')return json(res,200,await takeSelection(board[1],await parse(req)));
       if(board[2]==='close'){closeBoard(board[1]);return json(res,200,{ok:true})}
       return json(res,200,reveal(board[1],(await parse(req)).findingId));
     }

@@ -196,18 +196,42 @@ for(const engine of [chromium,webkit])test('MCP-01 '+engine.name(),{timeout:6000
   await page.click('#basket');
   assert.deepEqual(await page.locator('#basketItems .defect-row-description').allTextContents(),['Первый дефект','Второй дефект']);
   assert.ok(!(await page.innerText('#basketDialog')).includes('SECRET'));
+  await denied(); // saving is not approval; raw mode cannot read the basket
+  const reviewed=await page.locator('.defect-packet pre').allTextContents();
+  await page.click('#approveDefects');
+  const args=(await page.locator('#chatRequest').inputValue()).split('\n').slice(1).map(JSON.parse);
+  assert.equal(args.length,2);assert.notEqual(args[0].defectId,args[1].defectId);
   await page.click('#basketDialog form button');
-  await page.click('#inspect');
+  // Simultaneous raw selection permission and a defect grant cannot substitute one another.
+  await page.click('#share');await page.click('#approve');
+  const wrong=await call('take_live_selection',{...args[0],code:'0'.repeat(32)});
+  assert.equal(wrong.isError,true);
   for(const [index,description] of ['Первый дефект','Второй дефект'].entries()){
-   const answer=await read();
+   const answer=await call('take_live_selection',args[index]);
    assert.ok(!answer.isError,answer.content[0].text);
    const item=JSON.parse(answer.content[0].text);
    assert.equal(item.description,description);
-   assert.equal(item.remainingDefects,1-index);
+   assert.equal(item.defectId,args[index].defectId);
+   assert.deepEqual(item,JSON.parse(reviewed[index]));
    assert.ok(!JSON.stringify(answer).includes('SECRET'));
-   assert.equal(await page.locator('#defectCount').textContent(),String(1-index));
+   assert.equal(item.styles.backgroundColor,'rgb(255, 0, 0)');
+   assert.equal(item.styles.disabled,false);
+   await page.waitForFunction(count=>document.querySelector('#defectCount').textContent===String(count),1-index);
+   assert.equal((await call('take_live_selection',args[index])).isError,true);
   }
+  const raw=await read();assert.equal(raw.isError??false,false);
+  assert.equal(JSON.parse(raw.content[0].text).description,undefined);
   await denied();
+  await page.click('#basket');
+  assert.equal(await page.locator('.defect-row-meta').filter({hasText:'Передан'}).count(),2);
+  assert.equal(await page.locator('#approveDefects').isDisabled(),true);
+  await page.locator('.defect-select input').first().check();
+  await page.click('#approveDefects');
+  const retry=JSON.parse((await page.locator('#chatRequest').inputValue()).split('\n')[1]);
+  assert.equal(retry.defectId,args[0].defectId);assert.notEqual(retry.code,args[0].code);
+  await page.click('#revokeDefects');
+  await page.click('#basketDialog form button');
+  await page.click('#inspect');
   await page.click('#inspect');await pin();
   await page.click('#share');
   await frame.locator('input').evaluate(el=>el.value='changed');

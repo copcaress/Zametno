@@ -1252,7 +1252,7 @@ async function heartbeat(){
  try{
    const cmd=await (await fetch('heartbeat',{headers:config.tab?{'X-Scenario-Tab':config.tab}:{}})).json();
    if(cmd.task)await scenarios.respond(cmd.task);
-   if(cmd.nonce)await transfer.respond(cmd.nonce);
+   if(cmd.nonce)await transfer.respond(cmd.nonce,cmd.selectionRequest);
    if(cmd.seq>command){
      command=cmd.seq;
      for(const p of panes){
