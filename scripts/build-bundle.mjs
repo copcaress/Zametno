@@ -42,7 +42,13 @@ async function prepareRuntime(stage,options){
   const target=join(stage,binaryName);
   if(options.developmentRuntime){
     if(options.nodeArchive||options.nodeSha256)throw Error('Development runtime and official archive are mutually exclusive');
-    await copyFile(await realpath(process.execPath),target);await chmod(target,0o755);
+    const host=await realpath(process.execPath);
+    // Homebrew and other system Node builds may depend on adjacent libraries.
+    // A development bundle is deliberately local: preserve the actual working
+    // runtime path instead of pretending its relocated executable is portable.
+    if(process.platform==='win32')await copyFile(host,target);
+    else{const quoted="'"+host.replaceAll("'","'\"'\"'")+"'";await writeFile(target,`#!/bin/sh\nexec ${quoted} "$@"\n`,{mode:0o755});}
+    await chmod(target,0o755);
     return {nodeVersion:process.versions.node,runtimeKind:'development',runtimeArchive:null};
   }
   const pin=pins.archives[`${process.platform}-${process.arch}`];
