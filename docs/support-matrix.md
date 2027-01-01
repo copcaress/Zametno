@@ -1,11 +1,11 @@
 # Zametno support and acceptance matrix
 
-See the [detailed support matrix and manual acceptance protocol in Russian](support-matrix.ru.md). These are release-candidate checks, not a support claim for version 0.8.0.
+[Zametno 0.9.0 RC3](https://github.com/copcaress/Zametno/releases/tag/v0.9.0-rc.3) is available for macOS ARM64 (Apple Silicon), macOS Intel x64, Linux x64, and Windows x64 portable. All archives bundle Node.js 22.24.0. See the [detailed support matrix and manual acceptance protocol in Russian](support-matrix.ru.md).
 
-- The CI workflow tests clean dependencies, real stdio negotiation/reconnect, Chromium and WebKit with 15 live measured iframes in two synthetic projects, portable process lifecycle, and a verified bundled-runtime installation where available.
-- CI targets macOS ARM64 and Intel, Ubuntu 24.04 x64, and Windows Server 2025 x64. Windows packaged installation is explicitly unverified until a verified Windows archive is available. Server CI is not a Windows 11 desktop check.
-- Actual Codex, Claude Code, VS Code + Copilot, Cursor, standalone graphical startup and remote local-browser access require their own real-client acceptance. Headless WebKit is not physical Safari. Only confirmed OS/client/architecture combinations may be advertised.
-- [Earlier hosted QA run](https://github.com/copcaress/Zametno/actions/runs/53099801279) for commit `30777d1` confirmed source lifecycle, stdio and 15 live measured iframes in both engines on all four runners. Ubuntu x64 also passed packaged acceptance and 90/90 regression tests. macOS ARM64 passed packaged acceptance but had one browser regression; Intel Mac passed 90/90 but the package download failed; Windows passed source acceptance but not the complete regression gate (POSIX mode assertion), and has no verified native package. These results belong to the earlier commit, not the RC3 source candidate. The workflow on `main` runs new checks without publishing a release.
-- The workflow does not publish artifacts to a GitHub Release, change repository visibility or use real application data.
+- The [RC3 release gate](https://github.com/copcaress/Zametno/actions/runs/53122553244) for commit `64930d4` passed on all four native runners: macOS ARM64/Intel, Ubuntu 24.04 x64, and Windows Server 2025 x64. It verified the packaged runtime after extraction, process lifecycle, real stdio negotiation and measured live iframe boards in Chromium and WebKit.
+- macOS and Linux archives include verified install/doctor/reinstall/uninstall workflows. Windows is a portable ZIP with `start.cmd` and `stop.cmd`; it does not include a system installer or automatic AI-client registration.
+- The [separate full regression run](https://github.com/copcaress/Zametno/actions/runs/53123635118) recorded 441 passed, 10 skipped, and one Apple Silicon Chromium animation test failure. Do not equate release-gate success with a completely green regression run.
+- Actual Codex, Claude Code, VS Code + Copilot, Cursor, standalone graphical startup and remote local-browser access require their own real-client acceptance. Windows Server CI is not a Windows 11 desktop check; headless WebKit is not physical Safari.
+- The CI workflow does not publish a release or change repository visibility.
 
 [CI workflow](../.github/workflows/platform-acceptance.yml)
