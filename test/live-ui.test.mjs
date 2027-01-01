@@ -30,7 +30,7 @@ test('live UI catalog, imported aggregates, semantic synchronization, visibility
  for(const pane of s.panes){const r=await post('/api/live/'+s.id+'/'+pane.id,{type:'inspect'});assert.match(r.visibleText,/Clicked/)}
  await page.locator('#sync').click();assert.equal(await page.locator('#sync').getAttribute('aria-pressed'),'false');
  await page.locator('#import-file').setInputFiles({name:'metrics.csv',mimeType:'text/csv',buffer:Buffer.from('width,height,share,device,engine\n360,800,31.2,Galaxy S24,chromium\n393,852,25,iPhone 15,webkit')});
- await page.waitForFunction(()=>document.querySelector('#import-status').textContent.includes('2 размеров'));
+ await page.waitForFunction(()=>document.querySelector('#import-status').textContent.includes('Размеры из файла: 2'));
  assert.match(await page.locator('#device-list').textContent(),/31.20%/);
  await page.getByRole('button',{name:'Добавить 360 × 800 Galaxy S24',exact:true}).click();
  await page.waitForFunction(()=>document.querySelectorAll('.live-tile').length===3);
