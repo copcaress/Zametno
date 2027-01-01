@@ -15,6 +15,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' toolbar tooltip delay
  t.after(()=>closeBoard(board.id));
  const browser=await engine.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1440,height:900}});
+ page.setDefaultTimeout(7000);
  const errors=[];page.on('pageerror',err=>errors.push(err.message));
  await page.goto(board.dashboard);await page.locator('#toolTip').waitFor({state:'attached'});
  await page.evaluate(()=>{

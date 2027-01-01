@@ -26,6 +26,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' dock, canvas navigati
  assert(toggleBefore.y<56&&toggleBefore.x+toggleBefore.width>1400);assert.equal(await page.locator('.board-tools #sidebar').count(),0);
  await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'false');assert.deepEqual(await toggle.boundingBox(),toggleBefore);
  await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'true');assert.deepEqual(await toggle.boundingBox(),toggleBefore);
+ await page.locator('#canvas').focus();
  assert.equal((await state()).mode,'pointer');
  await key('h');assert.equal((await state()).mode,'hand');await key('v');assert.equal((await state()).mode,'pointer');
  await page.keyboard.down('Space');assert.equal((await state()).mode,'hand');await page.keyboard.up('Space');assert.equal((await state()).mode,'pointer');
