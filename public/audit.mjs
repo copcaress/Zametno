@@ -31,10 +31,10 @@ export function auditDocument(window=globalThis){
   const profile={width:vw,height:vh};
   const url=/^https?:$/.test(window.location.protocol)?window.location.origin:'about:blank';
   const checks={
-    overflow:'Сравните ширину документа и viewport и проверьте границы элемента.',
-    'text-clip':'Сравните границы текстового фрагмента и контейнера с clipping.',
-    occlusion:'Проверьте elementFromPoint в указанных долях прямоугольника элемента.',
-    'tap-target':'Сравните ширину и высоту элемента с порогом 24 CSS px.'
+    overflow:'Сравните ширину страницы и экрана. Проверьте, где элемент выходит за экран.',
+    'text-clip':'Сравните границы текста и контейнера, который его обрезает.',
+    occlusion:'Проверьте, перекрыт ли элемент в отмеченных точках.',
+    'tap-target':'Проверьте, удобно ли нажимать на элемент. Минимальный размер для этой проверки — 24 CSS-пикселя.'
   };
   const add=(code,severity,el,message,r=el.getBoundingClientRect(),evidence)=>{const selector=ident(el),key=code+'|'+selector;if(seen.has(key)||out.length>=MAX)return;seen.add(key);out.push({code,severity,selector,message,box:box(r),evidence,profile,url,scroll:[window.scrollX,window.scrollY],step:checks[code]})};
   const styleCache=new WeakMap();const style=e=>{if(!styleCache.has(e))styleCache.set(e,getComputedStyle(e));return styleCache.get(e)};
@@ -69,7 +69,7 @@ export function auditDocument(window=globalThis){
     const badSet=new Set(bad);
     const top=bad.filter(el=>{for(let a=el.parentElement;a;a=a.parentElement)if(badSet.has(a))return false;return true}).slice(0,8);
     if(top.length)for(const el of top){const r=el.getBoundingClientRect();add('overflow','error',el,`Выходит за экран на ${Math.ceil(Math.max(r.right+sx-vw,-r.left-sx))} px`,r,{excess:rootOverflow,documentWidth:vw+rootOverflow,viewportWidth:vw})}
-    else add('overflow','error',document.body,`Страница шире viewport на ${Math.ceil(rootOverflow)} px`,undefined,{excess:rootOverflow,documentWidth:vw+rootOverflow,viewportWidth:vw});
+    else add('overflow','error',document.body,`Страница шире экрана на ${Math.ceil(rootOverflow)} px`,undefined,{excess:rootOverflow,documentWidth:vw+rootOverflow,viewportWidth:vw});
   }
   for(const el of all){
     const r=el.getBoundingClientRect();if(!visible(el,r))continue;const s=style(el);
@@ -86,7 +86,7 @@ export function auditDocument(window=globalThis){
           fragment=[...range.getClientRects()].find(q=>q.width&&q.height&&((overX&&(q.left<r.left-2||q.right>r.right+2))||(overY&&(q.top<r.top-2||q.bottom>r.bottom+2))));
           if(fragment)break;
         }
-        if(fragment)add('text-clip','warning',el,'Текстовый фрагмент выходит за границу контейнера',r,
+        if(fragment)add('text-clip','warning',el,'Текст выходит за границу контейнера',r,
           {fragment:box(fragment),client:[el.clientWidth,el.clientHeight],scroll:[el.scrollWidth,el.scrollHeight],overflow:[s.overflowX,s.overflowY]});
       }
     }
@@ -126,13 +126,13 @@ export function auditDocument(window=globalThis){
   for(const el of controls){
     const r=el.getBoundingClientRect();if(!visible(el,r)||el.disabled||r.top<0||r.bottom>vh||r.left<0||r.right>vw)continue;
     if(modals.length&&!modals.some(layer=>layer.contains(el)))continue;
-    if(vw<=600&&el.tagName!=='A'&&(r.width<24||r.height<24))add('tap-target','warning',el,`Малая зона нажатия: ${Math.round(r.width)}×${Math.round(r.height)} px`,r,{width:r.width,height:r.height,minimum:24});
+    if(vw<=600&&el.tagName!=='A'&&(r.width<24||r.height<24))add('tap-target','warning',el,`Малая область нажатия: ${Math.round(r.width)}×${Math.round(r.height)} px`,r,{width:r.width,height:r.height,minimum:24});
     const points=[[.5,.5],[.25,.25],[.75,.75]], hits=points.map(([x,y])=>document.elementFromPoint(r.left+r.width*x,r.top+r.height*y));
     if(hits.every(hit=>hit&&!el.contains(hit)&&!hit.contains(el))){
       const blocker=hits[0];
       if(intentional(blocker,el))continue;
       let fixed=false;for(let p=blocker;p;p=p.parentElement){if(['fixed','sticky','absolute'].includes(style(p).position)){fixed=true;break}}
-      if(fixed&&hits.every(hit=>blocker===hit||blocker.contains(hit)))add('occlusion','warning',el,`Перекрытие в трёх точках: ${ident(blocker)}`,r,
+      if(fixed&&hits.every(hit=>blocker===hit||blocker.contains(hit)))add('occlusion','warning',el,`Элемент перекрыт в трёх точках: ${ident(blocker)}`,r,
         {blocker:ident(blocker),blockerBox:box(blocker.getBoundingClientRect()),sampleFractions:points});
     }
   }

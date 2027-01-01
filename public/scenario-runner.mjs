@@ -1,5 +1,5 @@
 import {consent} from './scenario-consent.mjs';
-const labels={waiting:'Ожидание',verified:'Подтверждено',skipped:'Пропуск',error:'Ошибка'};
+const labels={waiting:'Проверяем',verified:'Подтверждено',skipped:'Не проверено',error:'Не удалось проверить'};
 function visible(el){
  if(!el?.isConnected||!el.getClientRects().length)return false;
  const rect=el.getBoundingClientRect();
@@ -38,19 +38,20 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
  function update(){
    if(!selected)return;
    const count=state=>panes.filter(p=>p.result?.dataset.state===state).length;
-   output.textContent=selected.name+' · подтверждено '+count('verified')+'/'+panes.length+
-     (count('waiting')?' · ожидание '+count('waiting'):'')+' · синхронизация на паузе';
+   output.textContent=selected.name+' · проверено '+count('verified')+'/'+panes.length+
+     (count('waiting')?' · в процессе '+count('waiting'):'')+' · синхронизация приостановлена';
  }
- function show(p,state,reason){
+ function show(p,state,message,reason=({waiting:'pending',verified:'observed'})[state]||'unavailable'){
    p.result.dataset.state=state;
-   p.result.textContent=labels[state]+' · '+reason;
+   p.result.dataset.reason=reason;
+   p.result.textContent=labels[state]+' · '+message;
    update();
  }
  function cancel(p){
    if(!p.scenario)return;
    clearTimeout(p.scenario.timer);
    p.scenario=null;p.frame.onload=()=>connect(p);
-   show(p,'skipped','Шаг '+p.step+' · документ сменился, не проверено');
+   show(p,'skipped','Шаг '+p.step+' · изменилась страница','changed');
  }
  function fresh(p){
    const old=p.frame,frame=old.cloneNode(false);
@@ -68,14 +69,14 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
      item.initial,...item.steps,item.final];
    let index=0,deadline,doc,opened=false;
    p.step=0;
-   show(p,'waiting','Шаг 0 · загрузка');
+   show(p,'waiting','Загружаем страницу');
    const current=()=>p.scenario===job&&frame.isConnected&&p.frame===frame;
-   function finish(state,message){
+   function finish(state,message,reason){
      clearTimeout(job.timer);
-     show(p,state,'Шаг '+p.step+' · '+message);
+     show(p,state,'Шаг '+p.step+' · '+message,reason);
    }
    job.timer=setTimeout(()=>{
-     if(current()){frame.onload=()=>connect(p);finish('error','Тайм-аут загрузки');p.scenario=null}
+     if(current()){frame.onload=()=>connect(p);finish('error','Страница не загрузилась вовремя','timeout');p.scenario=null}
    },10000);
    frame.onload=()=>{
      if(!current())return;
@@ -83,7 +84,7 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
      frame.onload=()=>connect(p);
      p.scenario=null;connect(p);p.scenario=job;
      doc=p.doc;
-     if(!doc||doc.location.href!==new URL(config.path,location.origin).href)return finish('error','Другой документ');
+     if(!doc||doc.location.href!==new URL(config.path,location.origin).href)return finish('error','Открылась другая страница','changed');
      doc.defaultView.addEventListener('pagehide',()=>{if(current())cancel(p)},{once:true});
      next();
    };
@@ -92,7 +93,7 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
      const step=steps[index++];
      p.step=index;
      deadline=performance.now()+step.timeoutMs;
-     show(p,'waiting','Шаг '+index+' · '+(step.op==='prepare'?'подготовка':step.target));
+     show(p,'waiting','Шаг '+index+' · '+(step.op==='prepare'?'подготовка к тесту':step.target));
      poll(step);
    }
    function poll(step){
@@ -101,11 +102,11 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
        if(frame.contentDocument!==doc||doc.location.href!==new URL(config.path,location.origin).href)return cancel(p);
        const fixture=step.op==='prepare';
        const matches=doc.querySelectorAll('['+(fixture?'data-lab-fixture':'data-lab-key')+'="'+step.target+'"]');
-       if(matches.length>1)return finish('skipped','Несколько целей');
+       if(matches.length>1)return finish('skipped','Найдено несколько подходящих элементов','ambiguous');
        const el=matches[0],ready=visible(el);
        if(performance.now()>=deadline){
-         if(!el&&step.op!=='visible')return finish('skipped','Нет цели');
-         return finish('error','Тайм-аут · '+(el?'цель скрыта':'нет признака'));
+         if(!el&&step.op!=='visible')return finish('skipped','Элемент не найден','missing');
+         return finish('error',el?'Элемент не появился вовремя':'Не дождались нужного состояния','timeout');
        }
        if(!ready){
          job.timer=setTimeout(()=>poll(step),40);
@@ -124,16 +125,16 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
        if(step.op!=='visible'){
          if(!fixture&&!opened){
            const previous=doc.querySelectorAll('[data-lab-key="'+item.final.target+'"]');
-           if(previous.length>1||visible(previous[0]))return finish('skipped','Итог неоднозначен или уже виден');
+           if(previous.length>1||visible(previous[0]))return finish('skipped','Итог уже виден или найдено несколько подходящих элементов','ambiguous');
            opened=true;
          }
-         if(!safe(el))return finish('skipped','Недоступная или запрещённая кнопка');
+         if(!safe(el))return finish('skipped','Кнопка недоступна для сценария','unsafe');
          el.click();
        }
        if(!current())return;
        if(index===steps.length)return finish('verified',step.target);
        job.timer=setTimeout(next,0);
-     }catch{if(current())finish('error','Проверка недоступна')}
+     }catch{if(current())finish('error','Не удалось продолжить проверку')}
    }
  }
  function choose(item){
@@ -146,13 +147,13 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
      cancel(p);
      if(item)start(p,item);
      else{
-       fresh(p);p.result.remove();p.result.textContent='';delete p.result.dataset.state;
+       fresh(p);p.result.remove();p.result.textContent='';delete p.result.dataset.state;delete p.result.dataset.reason;
      }
      if(item)p.row.querySelector('button').append(p.result);
    }
  }
  if(config.scenarios===null){
-   output.hidden=false;output.textContent='Сценарии недоступны · проверьте набор и разрешения';
+   output.hidden=false;output.textContent='Сценарии недоступны. Проверьте настройки проекта и разрешения.';
  }
  menu.hidden=!items.length;
  for(const item of [null,...items]){
@@ -177,6 +178,6 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
  return {cancel,update,evidence,revoke:approval?.revoke,respond:approval?.respond,get active(){return !!selected},mount(p){
    if(!items.length)return;
    p.result=document.createElement('small');p.result.className='scenario-result';
-   if(selected)show(p,'skipped','Новый экран · выберите сценарий снова');
+   if(selected)show(p,'skipped','Новый экран. Запустите сценарий снова');
  }};
 }

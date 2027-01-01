@@ -33,7 +33,7 @@
 </header>
 <div id="inspection" class="ui-popover" hidden>
  <div id="probeHeading"><div class="probe-heading-line"><h2 id="probeTitle">Выберите элемент</h2><span id="probePinned" class="ui-badge" data-variant="success" hidden>Закреплено</span></div><p id="probeContext" class="ui-hint" hidden></p><p id="probeHelp" class="ui-hint">Нажмите на элемент, чтобы закрепить. Esc — выход.</p></div>
- <div id="probeActions" hidden><button hidden id="queue" class="ui-button primary" aria-expanded="false" aria-controls="defectDialog">Добавить дефект</button><p id="defectFeedback" role="status" class="ui-hint"></p><div class="probe-secondary" role="group" aria-label="Инструменты замера и передачи"><button hidden id="verify" class="ui-button" data-variant="outline" data-size="sm" title="Сохранить замер до правок" aria-label="Сохранить замер до правок">Сохранить замер</button><button hidden id="share" class="ui-button" data-variant="outline" data-size="sm" title="Передать агенту выбранный элемент" aria-label="Передать агенту выбранный элемент">Передать агенту</button></div><details id="probeDetails" class="board-details"><summary>Свойства и совпадения</summary><pre id="probeText"></pre></details></div>
+ <div id="probeActions" hidden><button hidden id="queue" class="ui-button primary" aria-expanded="false" aria-controls="defectDialog">Добавить дефект</button><p id="defectFeedback" role="status" class="ui-hint"></p><div class="probe-secondary" role="group" aria-label="Инструменты замера и передачи"><button hidden id="verify" class="ui-button" data-variant="outline" data-size="sm" title="Сохранить замер до правок" aria-label="Сохранить замер до правок">Сохранить замер</button><button hidden id="share" class="ui-button" data-variant="outline" data-size="sm" title="Передать агенту выбранный элемент" aria-label="Передать агенту выбранный элемент">Передать агенту</button></div><details id="probeDetails" class="board-details"><summary>Свойства и похожие элементы</summary><pre id="probeText"></pre></details></div>
  <section id="defectDialog" hidden aria-labelledby="defectTitle">
  <div class="defect-compose-heading"><h2 id="defectTitle">Новый дефект</h2><span id="defectContext" class="ui-hint"></span></div>
  <form id="defectForm">
@@ -58,7 +58,7 @@
  <p id="basketLifetime" class="ui-hint" hidden>После обновления страницы список очистится.</p>
 </dialog>
 
-<section hidden id="comparison" class="ui-popover"><div role="status" id="verdict"></div><details class="board-details"><summary>Измерения и схемы до / после</summary><div id="pair"></div><pre id="numbers"></pre></details><button id="forget" class="ui-button" data-variant="outline" data-size="sm">Сбросить сравнение</button></section>
+<section hidden id="comparison" class="ui-popover"><div role="status" id="verdict"></div><details class="board-details"><summary>Измерения до и после</summary><div id="pair"></div><pre id="numbers"></pre></details><button id="forget" class="ui-button" data-variant="outline" data-size="sm">Сбросить сравнение</button></section>
 <dialog id="package" class="ui-dialog" aria-labelledby="packageTitle">
 <h2 id="packageTitle" class="ui-dialog-title">Передать элемент агенту?</h2>
 <p class="ui-dialog-description">Агент получит схему экрана и элемента, размеры и стили. Тексты, адреса и значения полей не передаются. Зелёным отмечен выбор, исходных пикселей нет.</p>
@@ -75,7 +75,7 @@
    <nav class="ui-tabs" aria-label="Фильтр экранов"><button class="ui-tab" data-mode="all">Все</button><button class="ui-tab" data-mode="phone">Телефоны</button><button class="ui-tab" data-mode="tablet">Планшеты</button><button class="ui-tab" data-mode="web">Веб</button></nav>
    <details id="scenarios" class="board-details" hidden>
     <summary>Сценарии</summary>
-    <p class="ui-hint">Сценарий перезапустит экраны и приостановит синхронизацию.</p>
+    <p class="ui-hint">Запуск сценария обновит все экраны и остановит синхронизацию.</p>
     <div></div>
    </details>
    <output id="scenarioStatus" class="ui-hint" hidden></output>
@@ -88,11 +88,11 @@
  </section>
  <footer class="board-footer">
   <div id="saved" role="status"></div>
-  <div class="zoom-label"><label for="zoom">Масштаб</label><output for="zoom" title="Масштаб отображения. CSS-размеры не меняются"></output></div>
+  <div class="zoom-label"><label for="zoom">Масштаб</label><output for="zoom" title="Увеличить или уменьшить холст, не меняя размеры экранов"></output></div>
   <div class="zoom-controls"><button id="minus" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Уменьшить">−</button><input id="zoom" class="ui-slider" type="range" min="5" max="200" step="1"><button id="plus" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Увеличить">+</button><button id="fit" class="ui-button" data-variant="outline" data-size="sm">Вписать</button></div>
  </footer>
 </aside>
-<dialog id="consent" class="ui-dialog" aria-labelledby="consentTitle"><h2 id="consentTitle" class="ui-dialog-title">Включить синхронизацию?</h2><p class="ui-dialog-description">Клики, ввод и прокрутка повторятся на экранах, участвующих в синхронизации, в том числе скрытых. Это может отправить несколько запросов и сохранить изменения. Используйте тестовые данные.</p><p class="ui-hint">Обычные формы отправляются один раз. После перехода на новый локальный адрес другие экраны могут открыть его.</p><div class="option-panel"><label class="ui-check form-option"><input id="mirrorForms" type="checkbox"><span>Повторять шаги JS-форм без перехода</span></label><p class="ui-hint caution">Только тестовые формы без записи данных. Каждый экран может отправить запрос.</p></div><form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline" value="cancel">Отмена</button><button class="ui-button" value="yes" id="enable">Включить</button></form></dialog>
+<dialog id="consent" class="ui-dialog" aria-labelledby="consentTitle"><h2 id="consentTitle" class="ui-dialog-title">Синхронизировать экраны?</h2><p class="ui-dialog-description">Клики, ввод и прокрутка будут повторяться на экранах, где включена синхронизация, даже скрытых. Это может изменить данные в приложении или отправить несколько запросов. Используйте тестовые данные.</p><p class="ui-hint">Обычная форма отправляется только с исходного экрана. После отправки остальные экраны могут открыть ту же страницу.</p><div class="option-panel"><label class="ui-check form-option"><input id="mirrorForms" type="checkbox"><span>Повторять отправку тестовых форм без перехода на другую страницу</span></label><p class="ui-hint caution">Включайте только для форм, которые не сохраняют данные. Каждый экран может отправить отдельный запрос.</p></div><form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline" value="cancel">Отмена</button><button class="ui-button" value="yes" id="enable">Синхронизировать</button></form></dialog>
 <dialog id="paneSync" class="ui-dialog" aria-labelledby="syncTitle"><h2 id="syncTitle" class="ui-dialog-title"></h2>
 <button id="membership" class="ui-button" data-variant="outline"></button>
 <label class="ui-field"><span class="ui-label">Выровнять по экрану</span><select id="alignSource" class="ui-select"></select></label>
@@ -103,7 +103,7 @@
 <form id="custom"><label class="ui-field"><span class="ui-label">Устройство</span><select id="preset" class="ui-select"><option value="">Свой размер</option></select></label>
 <div class="sizes"><label class="ui-field"><span class="ui-label">Ширина, px</span><input id="width" class="ui-input" type="number" min="240" max="2560" value="428" required></label>
 <label class="ui-field"><span class="ui-label">Высота, px</span><input id="height" class="ui-input" type="number" min="320" max="2160" value="926" required></label></div>
-<p class="ui-hint">Новый экран откроет текущую страницу. Состояние незаполненных форм может отличаться.</p>
+<p class="ui-hint">Новый экран откроется на той же странице. Введённые в формы данные могут отличаться.</p>
 <div class="ui-dialog-actions"><button class="ui-button" data-variant="outline" type="button" id="cancel">Отмена</button><button class="ui-button primary">Добавить</button></div></form>
 </dialog>
 </body></html>

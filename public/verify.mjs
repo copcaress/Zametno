@@ -78,8 +78,8 @@ export function verification(panes,current,selectorFor,audit,path,diagram){
  function pin(){
   reviewed=null;epoch++;button.hidden=!current();button.disabled=$('#share').disabled=false;
   button.textContent=before?'Сравнить замер':'Сохранить замер';
-  button.title=before?'Сравнить замер после правок':'Сохранить замер до правок';button.setAttribute('aria-label',button.title);
-  if(before)show('unverified','Не проверено. Обновите все экраны, повторите шаги и закрепите тот же элемент. Замер доступен 15 минут.');
+  button.title=before?'Сравнить с замером до исправления':'Сохранить замер до исправления';button.setAttribute('aria-label',button.title);
+  if(before)show('unverified','Обновите экраны, повторите шаги и выберите тот же элемент. Замер доступен 15 минут.');
  }
  function bind(valid,revoke,get){
   $('#forget').onclick=()=>{
@@ -92,7 +92,7 @@ export function verification(panes,current,selectorFor,audit,path,diagram){
    button.disabled=$('#share').disabled=true;reviewed=null;revoke();
    $('#pair').replaceChildren();$('#numbers').textContent='';
    if(before)$('#pair').append(picture(before.shot,false,diagram));
-   show('unverified','Сверяем условия…');
+   show('unverified','Сравниваем экраны…');
    try{
     requireState(valid());
     const {p,el}=current(),data=get(),selector=selectorFor(el);
@@ -123,10 +123,10 @@ export function verification(panes,current,selectorFor,audit,path,diagram){
     const result={status,diagramsDiffer,before:before.rows,after,screenBefore:before.shot};
     $('#pair').replaceChildren(...[before.shot,shot].map(s=>picture(s,false,diagram)));
     $('#numbers').textContent=JSON.stringify({до:before.rows,после:after},null,2);
-    show(status,({fixed:'Исправлено по измерениям',unresolved:'Не исправлено',regression:'Появились новые замечания'})[status]+' · '+rows.map(r=>r.width).join(', ')+' px. '+(diagramsDiffer?'Схемы различаются.':'Схемы совпадают.')+' Без исходных пикселей. Для передачи откройте пакет MCP.');
+    show(status,({fixed:'Замечание устранено по замерам',unresolved:'Замечание осталось',regression:'Новые замечания'})[status]+' · '+rows.map(r=>r.width).join(', ')+' px. '+(diagramsDiffer?'Схемы отличаются.':'Схемы совпадают.')+' Для передачи измерений агенту откройте предпросмотр данных.');
     reviewed=stable;data.verification=result;
    }catch{
-    if(ticket===epoch)show('unverified','Не проверено. Нужны исходный дефект, доступные экраны разных ширин и точный повтор после обновления.');
+    if(ticket===epoch)show('unverified','Не удалось сравнить. Обновите экраны разных размеров, повторите шаги и выберите тот же элемент, для которого сохранили замер.');
    }finally{if(ticket===epoch)button.disabled=$('#share').disabled=false}
   };
  }

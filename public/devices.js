@@ -68,14 +68,14 @@ function dimensions(map){
 function getShare(value){
   if(value===undefined||value===null||value==='')return {value:null,upper:null};
   const raw=String(value).trim(); const less=raw.startsWith('<');const n=numeric(raw.replace(/^<\s*/,'').replace(/%$/,''));
-  if(!Number.isFinite(n)||n<0||n>100||(less&&n<=0))throw Error('Некорректная доля');
+  if(!Number.isFinite(n)||n<0||n>100||(less&&n<=0))throw Error('Доля должна быть числом от 0 до 100%');
   return less?{value:null,upper:n}:{value:n,upper:null};
 }
 function getCount(value){
   if(value===undefined||value===null||value==='')return null;
   const str=String(value).trim();
   const n=numeric(/^\d{1,3}(?:,\d{3})+$/.test(str)?str.replaceAll(',',''):value);
-  if(!Number.isSafeInteger(n)||n<0)throw Error('Некорректное количество');
+  if(!Number.isSafeInteger(n)||n<0)throw Error('Количество должно быть целым числом от 0');
   return n
 }
 const round=n=>Math.round((n+Number.EPSILON)*1e6)/1e6;
@@ -106,26 +106,26 @@ function recordsFromCSV(text){
   const delimiter=[...scores].sort((a,b)=>b[1]-a[1])[0][0];
   const lines=[];let row=[],cell='',inQuotes=false,afterQuote=false;
   const pushCell=()=>{row.push(cell);cell='';afterQuote=false};
-  const pushRow=()=>{pushCell();if(row.some(x=>x.trim()!==''))lines.push(row);row=[];if(lines.length>MAX_IMPORT_ROWS+1)throw Error('Импорт ограничен '+MAX_IMPORT_ROWS+' строками')};
+  const pushRow=()=>{pushCell();if(row.some(x=>x.trim()!==''))lines.push(row);row=[];if(lines.length>MAX_IMPORT_ROWS+1)throw Error('В файле слишком много строк. Максимум — '+MAX_IMPORT_ROWS+' строками')};
   for(let i=0;i<text.length;i++){
     const c=text[i];
     if(inQuotes){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else{inQuotes=false;afterQuote=true}}else cell+=c;continue}
     if(c===delimiter){pushCell();continue}
     if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;pushRow();continue}
     if(c==='"'&&cell.trim()===''&&!afterQuote){cell='';inQuotes=true;continue}
-    if(afterQuote){if(/\s/.test(c))continue;throw Error('Некорректный CSV: лишний текст после кавычек')}
+    if(afterQuote){if(/\s/.test(c))continue;throw Error('Проверьте CSV: после закрывающей кавычки есть лишний текст.')}
     cell+=c
   }
-  if(inQuotes)throw Error('Некорректный CSV: незакрытая кавычка');
+  if(inQuotes)throw Error('Проверьте CSV: не закрыта кавычка.');
   if(cell!==''||row.length)pushRow();
   if(lines.length<2)throw Error('CSV должен содержать заголовки и хотя бы одну строку');
   const headers=lines.shift().map(alias);
-  if(headers.some(h=>privateKeys.has(h)))throw Error('Импортируйте только агрегированные данные, без идентификаторов пользователей');
-  if(new Set(headers).size!==headers.length||headers.some(h=>!h))throw Error('Проверьте уникальность заголовков CSV');
+  if(headers.some(h=>privateKeys.has(h)))throw Error('Загрузите агрегированные данные, без идентификаторов пользователей');
+  if(new Set(headers).size!==headers.length||headers.some(h=>!h))throw Error('В CSV есть одинаковые или пустые названия столбцов. Исправьте их и загрузите файл снова.');
   return lines.map(cells=>cells.length===headers.length?Object.fromEntries(headers.map((h,i)=>[h,cells[i]])):null)
 }
 function recordsFromJSON(text){
-  let body;try{body=JSON.parse(text)}catch{throw Error('Некорректный JSON')};
+  let body;try{body=JSON.parse(text)}catch{throw Error('Не удалось прочитать JSON. Проверьте формат файла.')};
   if(Array.isArray(body))return {records:body,totalUsers:null};
   if(!body||typeof body!=='object')throw Error('JSON должен содержать массив строк');
   const records=body.rows??body.data??body.results??body.devices??body.viewports;
@@ -141,26 +141,26 @@ function recordsFromJSON(text){
  * are combined. Each count is a count of the supplied aggregate, not a user ID.
  */
 export function parseDeviceData(input,filename=''){
-  if(typeof input!=='string')throw new Error('Ожидается текст CSV или JSON');
+  if(typeof input!=='string')throw new Error('Выберите файл CSV или JSON');
   if(new TextEncoder().encode(input).length>MAX_IMPORT_BYTES)throw Error('Файл больше 512 КБ');
   const content=input.replace(/^\uFEFF/,'').trim();
-  if(!content)throw Error('Пустой файл');
+  if(!content)throw Error('Файл пуст. Выберите другой.');
   const isJSON=/\.json$/i.test(filename)||/^[\[{]/.test(content);
   const loaded=isJSON?recordsFromJSON(content):{records:recordsFromCSV(content),totalUsers:null};
-  if(!loaded.records.length)throw Error('Нет строк для импорта');
-  if(loaded.records.length>MAX_IMPORT_ROWS)throw Error('Импорт ограничен '+MAX_IMPORT_ROWS+' строками');
+  if(!loaded.records.length)throw Error('В файле нет данных для загрузки');
+  if(loaded.records.length>MAX_IMPORT_ROWS)throw Error('В файле слишком много строк. Максимум — '+MAX_IMPORT_ROWS+' строками');
   const groups=new Map(),seen=new Set();let invalidRows=0,duplicateRows=0;
   for(const record of loaded.records){
     if(!record||typeof record!=='object'||Array.isArray(record)){invalidRows++;continue}
     const map=new Map(Object.entries(record).map(([k,v])=>[alias(k),v]));
-    if([...map.keys()].some(k=>privateKeys.has(k)))throw Error('Импортируйте только агрегированные данные, без идентификаторов пользователей');
+    if([...map.keys()].some(k=>privateKeys.has(k)))throw Error('Загрузите агрегированные данные, без идентификаторов пользователей');
     try{
-      const dims=dimensions(map);if(!dims)throw Error('Некорректный размер');
+      const dims=dimensions(map);if(!dims)throw Error('Укажите ширину и высоту экрана в CSS-пикселях');
       const models=names(pick(map,'device')),label=cleanName(pick(map,'label'))||models.slice(0,2).join(' / ')||dims.width+' × '+dims.height;
       const touch=bool(pick(map,'touch'))??(dims.width<=800);
       const engine=parseEngine(pick(map,'engine'),models.concat(label),touch);
       const dprValue=pick(map,'dpr');const dpr=dprValue===undefined?(touch?(engine==='webkit'?3:2.625):1):numeric(dprValue);
-      if(!Number.isFinite(dpr)||dpr<.5||dpr>4)throw Error('Некорректный DPR');
+      if(!Number.isFinite(dpr)||dpr<.5||dpr>4)throw Error('Коэффициент плотности экрана (DPR) должен быть от 0,5 до 4');
       const share=getShare(pick(map,'share')),count=getCount(pick(map,'count'));
       const key=dims.width+'x'+dims.height+'-'+engine+'-'+(touch?'touch':'desktop')+'-'+dpr;
       const fingerprint=JSON.stringify([key,label,[...models].sort(),share,count]);if(seen.has(fingerprint)){duplicateRows++;continue}seen.add(fingerprint);
@@ -173,13 +173,13 @@ export function parseDeviceData(input,filename=''){
       if(count!==null)group.count=(group.count??0)+count;else group.countPartial=true;
     }catch{invalidRows++}
   }
-  if(!groups.size)throw Error('Не удалось прочитать размеры устройств. Используйте viewport или width,height (CSS px).');
+  if(!groups.size)throw Error('Не удалось прочитать размеры экранов. Укажите viewport или width и height в CSS-пикселях.');
   const rows=[...groups.values()];
   const allCounts=rows.every(r=>r.count!==null&&!r.countPartial);
   const sumCounts=rows.reduce((s,r)=>s+(r.count??0),0);
   const totalUsers=loaded.totalUsers??(allCounts&&sumCounts>0&&Number.isSafeInteger(sumCounts)?sumCounts:null);
   const denominator=loaded.totalUsers!==null?'declared':totalUsers!==null?'imported':null;
-  if(loaded.totalUsers!==null&&sumCounts>loaded.totalUsers)throw Error('Количество в строках превышает заявленную выборку');
+  if(loaded.totalUsers!==null&&sumCounts>loaded.totalUsers)throw Error('Сумма пользователей в строках превышает размер выборки');
   for(const r of rows){
     if(r.share===null&&r.shareUpperBound===null&&r.count!==null&&!r.countPartial&&totalUsers>0){r.share=round(r.count/totalUsers*100);r.sharePartial=false}
     else if(r.sharePartial&&!r.unknownShareCountPartial&&denominator==='declared'&&totalUsers>0){r.share=round((r.share??0)+r.unknownShareCount/totalUsers*100);r.sharePartial=false}
@@ -189,7 +189,7 @@ export function parseDeviceData(input,filename=''){
     delete r.unknownShareCount;delete r.unknownShareCountPartial
   }
   const known=rows.filter(r=>r.share!==null),coveragePercent=known.length?round(known.reduce((s,r)=>s+r.share,0)):null;
-  if(coveragePercent!==null&&coveragePercent>100.01)throw Error('Суммарные доли превышают 100%; убедитесь, что категории не пересекаются');
+  if(coveragePercent!==null&&coveragePercent>100.01)throw Error('Сумма долей превышает 100%. Проверьте, не пересекаются ли группы экранов.');
   rows.sort((a,b)=>(b.share??(b.shareUpperBound??-1))-(a.share??(a.shareUpperBound??-1))||a.width-b.width||a.height-b.height);
   return {rows,source:cleanName(String(filename||'Импорт').split(/[\\/]/).pop(),100),totalUsers,denominator,coveragePercent,invalidRows,duplicateRows,notes:denominator==='imported'?'Доли рассчитаны от суммы импортированных агрегированных строк, а не от всех пользователей.':'Размеры CSS; предполагается, что агрегированные категории не пересекаются.'}
 }

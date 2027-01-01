@@ -18,7 +18,7 @@ async function toggleFinding(button,code,selector,hide){
    rendered=undefined;
    for(const pane of panes)schedule(pane);
    findings();
- }catch{button.disabled=false;button.textContent='Не удалось сохранить · Повторить'}
+ }catch{button.disabled=false;button.textContent='Не удалось сохранить. Повторить'}
 }
 let active=0,sync=false,focus=0,selected=null,lastAction=null,command=0,sending=false,dirty=false;
 const scenarios=scenarioMenu(config,panes,connect,()=>{
@@ -45,14 +45,14 @@ let saving=Promise.resolve(),saveVersion=0;
 function saveLayout(){
  const body=JSON.stringify(order.map(({id,width,height})=>({id,width,height})));
  const label=$('#saved'),version=++saveVersion;
- label.textContent='Сохраняем…';label.dataset.state='pending';
+ label.textContent='Сохраняем расположение…';label.dataset.state='pending';
  saving=saving.then(async()=>{
    const r=await fetch('layout',{method:'POST',body,keepalive:true});
    // Consume the response before queuing another write to release Chromium's keepalive quota.
    const ack=await r.json();
    if(!r.ok||ack.ok!==true)throw Error();
-   if(version===saveVersion){label.textContent='Сохранено';label.dataset.state='saved';}
- }).catch(()=>{if(version===saveVersion){label.textContent='Не удалось сохранить';label.dataset.state='error';}});
+   if(version===saveVersion){label.textContent='Расположение сохранено';label.dataset.state='saved';}
+ }).catch(()=>{if(version===saveVersion){label.textContent='Не удалось сохранить расположение';label.dataset.state='error';}});
 }
 function status(){
  const ready=panes.filter(p=>p.state==='ready').length;
@@ -472,7 +472,7 @@ function measurements(f){
  const e=f.evidence;
  const rect=r=>[r.x,r.y,r.w,r.h].join(', ');
  switch(f.code){
-   case 'overflow':return 'Документ '+e.documentWidth+' px · viewport '+e.viewportWidth+' px · превышение '+e.excess+' px';
+   case 'overflow':return 'Ширина страницы: '+e.documentWidth+' px · ширина экрана: '+e.viewportWidth+' px · разница: '+e.excess+' px';
    case 'tap-target':return 'Размер '+e.width+' × '+e.height+' px · проверяемый минимум '+e.minimum+' px';
    case 'text-clip':return 'Фрагмент (x, y, w, h) '+rect(e.fragment)+' px · контейнер '+e.client.join(' × ')+' px · содержимое '+e.scroll.join(' × ')+' px · overflow '+e.overflow.join(' / ');
    case 'occlusion':return 'Перекрывает '+e.blocker+' · прямоугольник '+rect(e.blockerBox)+' px · точки (доли ширины, высоты) '+e.sampleFractions.map(p=>p.join(', ')).join(' / ');
@@ -484,7 +484,7 @@ function findingFact(f){
    case 'overflow':return 'За границей: '+(f.message.match(/(?:на |превышение )([\d.]+) px/)?.[1]??Math.round(e.excess))+' px';
    case 'tap-target':return Math.round(e.width)+' × '+Math.round(e.height)+' px при минимуме '+e.minimum+' px';
    case 'text-clip':return 'Текст: '+e.fragment.w+' × '+e.fragment.h+' px · контейнер: '+e.client.join(' × ')+' px';
-   case 'occlusion':return 'Обнаружено перекрытие в '+e.sampleFractions.length+' точках';
+   case 'occlusion':return 'Перекрытие в '+e.sampleFractions.length+' точках';
    default:return f.message;
  }
 }
@@ -510,13 +510,14 @@ function findings(){
  const coverage='Проверено '+checked.length+' из '+scope.length+' экранов';
  const complete=!pending&&!partial&&!unavailable;
  const count=current?.issues.length??total;
- const overall=total?issueLabel(total)+(affected>1?' на '+affected+' '+plural(affected,'экране','экранах','экранах'):''):'0 замечаний';
+ const overall=total?issueLabel(total)+(affected>1?' на '+affected+' '+plural(affected,'экране','экранах','экранах'):''):'0 замечаний вёрстки';
  const parts=[];
  if(current)parts.push(['summary-scope','Выбранный экран']);
- parts.push(['summary-count',count?issueLabel(count):complete?'Без замечаний':'0 замечаний']);
- if(current&&(total!==count||affected>1))parts.push(['summary-meta','В наборе: '+overall]);
+ parts.push(['summary-count',count?issueLabel(count):'0 замечаний вёрстки']);
+ if(current&&(total!==count||affected>1))parts.push(['summary-meta','На всех видимых экранах: '+overall]);
  if(!current&&affected>1)parts.push(['summary-meta','На '+affected+' '+plural(affected,'экране','экранах','экранах')]);
  parts.push(['summary-coverage',coverage]);
+ if(!count)parts.push(['summary-meta','Автопроверка не оценивает стиль и поведение интерфейса.']);
  if(partial||unavailable||pending)parts.push(['summary-notice',[partial&&'Частично: '+partial,unavailable&&'Недоступно: '+unavailable,pending&&'Проверяем: '+pending].filter(Boolean).join(' · ')]);
  const summaryKey=JSON.stringify(parts);
  if(summary.dataset.content!==summaryKey){
@@ -532,7 +533,7 @@ function findings(){
    return details;
  }
  function stateLabel(p){return p.state==='error'?'Страница недоступна':p.state!=='ready'?'Проверяем…':
-   (p.issues.length?issueLabel(p.issues.length):p.limited?'В проверенной части замечаний нет':'Замечаний нет')+(p.limited?' · проверка частичная':'')}
+   (p.issues.length?issueLabel(p.issues.length):p.limited?'Замечаний в проверенной части нет':'Замечаний вёрстки нет')+(p.limited?' · проверено не всё':'')}
  function group(p,parent,{compact=false}={}){
    const block=document.createElement('section'),heading=document.createElement('h3'),note=document.createElement('p'),head=document.createElement('div');
    block.className='group'+(p===current?' primary':'');
@@ -542,7 +543,7 @@ function findings(){
    if(p.issues.length>1&&p!==current){const amount=document.createElement('span');amount.className='ui-badge';amount.dataset.variant='outline';amount.textContent=String(p.issues.length);amount.setAttribute('aria-label',issueLabel(p.issues.length));head.append(amount)}
    const isClean=p.state==='ready'&&!p.issues.length&&!p.limited;
    if(compact)block.classList.add('finding-status');
-   note.className='finding-group-note';note.textContent=p.label+(p.issues.length?(p.limited?' · проверка частичная':''):compact&&isClean?'':' · '+stateLabel(p));
+   note.className='finding-group-note';note.textContent=p.label+(p.issues.length?(p.limited?' · проверено не всё':''):compact&&isClean?'':' · '+stateLabel(p));
    block.append(head,note);parent.append(block);
    const byType=new Map();
    for(const f of p.issues){if(!byType.has(f.code))byType.set(f.code,[]);byType.get(f.code).push(f)}
@@ -562,7 +563,7 @@ function findings(){
      section.append(btn);
      if(selected===f.id){
        const expanded=document.createElement('div'),hint=document.createElement('p'),ignore=document.createElement('button');
-       expanded.className='finding-selected';hint.textContent=f.verdict==='measured'?'Измерено на экране.':'Проверьте, не задумано ли это.';
+       expanded.className='finding-selected';hint.textContent=f.verdict==='measured'?'Подтверждено измерением.':'Возможно, это часть дизайна. Проверьте вручную.';
        expanded.append(hint);
        const create=document.createElement('button'),feedback=document.createElement('p');
        create.className='ui-button primary finding-action finding-create';create.dataset.focusKey='create:'+f.id;
@@ -573,7 +574,7 @@ function findings(){
        const details=disclosure(expanded,'Технические данные','tech:'+f.id),pre=document.createElement('pre');
        pre.textContent=[
          'Правило: '+f.code+' · '+f.verdict, 'ID: '+f.id,'Селектор: '+f.selector,
-         f.message, 'Прямоугольник (x, y, w, h) · '+Object.values(f.box).join(', ')+' CSS px',
+         f.message, 'Границы (x, y, ширина, высота): '+Object.values(f.box).join(', ')+' CSS px',
          measurements(f),f.url+' · '+f.profile.width+' × '+f.profile.height+' · прокрутка '+f.scroll.join(', '),
          'Выберите '+f.selector+'. '+f.step
        ].join('\n');details.append(pre);
@@ -601,17 +602,17 @@ function findings(){
  }else if(!current){
    if(!complete){
      const empty=document.createElement('p');empty.className='finding-empty';
-     empty.textContent=pending?'Результаты появятся после проверки.':partial||unavailable?'В проверенной части замечаний нет.':'На проверенных экранах замечаний нет.';
+     empty.textContent=pending?'Проверяем экраны…':partial||unavailable?'Замечаний в проверенной части нет.':'На проверенных экранах замечаний вёрстки нет.';
      list.append(empty);
    }
  }
  if(other.length){
    const allClean=other.every(p=>p.state==='ready'&&!p.limited);
-   const section=disclosure(list,(allClean?'Без замечаний':'Состояние экранов')+' · '+other.length,'statuses');
+   const section=disclosure(list,(allClean?'Без замечаний вёрстки':'Состояние экранов')+' · '+other.length,'statuses');
    for(const p of other)group(p,section,{compact:true});
  }
  if(ignored.length){
-   const section=disclosure(list,'Игнорируются в проекте · '+ignored.length,'ignored');
+   const section=disclosure(list,'Скрытые замечания · '+ignored.length,'ignored');
    for(const [code,selector] of ignored){
      const restore=document.createElement('button');
      restore.className='ui-button finding-action finding-restore';restore.dataset.variant='outline';
@@ -640,7 +641,7 @@ function publish(){
    try{
      const r=await fetch('state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({panes:snapshot,selected,sync,lastAction,dpr:devicePixelRatio})});
      if(!r.ok)throw Error();
-   }catch{$('#status').textContent='Нет связи с MCP';$('#status').dataset.state='error'}
+   }catch{$('#status').textContent='Связь с Zametno потеряна';$('#status').dataset.state='error'}
    sending=false;if(dirty)publish();
  },180);
 }
@@ -754,7 +755,7 @@ function showProbeContext(context){
    return;
  }
  const {el,p,r}=context;
- const names={a:'Ссылка',button:'Кнопка',input:'Поле ввода',textarea:'Поле ввода',select:'Список выбора',img:'Изображение',svg:'Иконка',video:'Видео',p:'Абзац',h1:'Заголовок',h2:'Заголовок',h3:'Заголовок',label:'Подпись',nav:'Навигация',header:'Шапка',footer:'Подвал',form:'Форма'};
+ const names={a:'Ссылка',button:'Кнопка',input:'Поле ввода',textarea:'Поле ввода',select:'Список',img:'Изображение',svg:'Иконка',video:'Видео',p:'Абзац',h1:'Заголовок',h2:'Заголовок',h3:'Заголовок',label:'Подпись',nav:'Навигация',header:'Верхняя панель',footer:'Нижняя панель',form:'Форма'};
  const name=Object.hasOwn(names,el.localName)?names[el.localName]:'Элемент';
  const title=name+(name==='Элемент'?' · '+el.localName:'');
  const size=value=>Number(value.toFixed(1));
@@ -773,7 +774,7 @@ function refreshProbe(){
    if(!probe?.el.isConnected||!panes.includes(probe.p)||probe.p.frame.contentDocument!==probe.el.ownerDocument){
      probe=null;pinned=false;$('#queue').hidden=$('#share').hidden=true;transfer.pin();
      if(transfer.isEditing()){transfer.staleDraft();readout.classList.add("pinned")}else readout.classList.remove("pinned");
-     $('#probeText').textContent='Наведите на элемент · клик закрепляет · Esc выход';showProbeContext(null);
+     $('#probeText').textContent='Наведите на элемент и нажмите на него. Esc — выход';showProbeContext(null);
      return;
    }
    const {el,p}=probe,r=el.getBoundingClientRect(),s=p.frame.contentWindow.getComputedStyle(el);
@@ -782,23 +783,23 @@ function refreshProbe(){
    outline(p,el,'target');
    const lines=[
      (pinned?'Закреплено · ':'')+'№'+p.id+' · '+p.width+' × '+p.height+' · '+selector,
-     'Родитель '+(parent?selectorFor(parent):'—'),
+     'Контейнер: '+(parent?selectorFor(parent):'—'),
      'CSS px · x '+r.x.toFixed(1)+' · y '+r.y.toFixed(1)+' · '+r.width.toFixed(1)+' × '+r.height.toFixed(1),
      'margin '+s.margin+' · padding '+s.padding,
      s.display+' · '+s.position+' · '+s.fontSize+' / '+s.lineHeight+' · '+s.color
    ];
    const sources=p.doc.querySelectorAll(selector);
    for(const other of panes){
-     let state='недоступно';
+     let state='экран недоступен';
      if(other.doc&&other.doc===other.frame.contentDocument){
        const matches=other===p?sources:other.doc.querySelectorAll(selector);
-       if(matches.length>1)state='неоднозначно × '+matches.length;
-       else if(!matches.length)state='отсутствует';
+       if(matches.length>1)state='похожих элементов: '+matches.length;
+       else if(!matches.length)state='элемент не найден';
        else if(other===p)continue;
-       else if(sources.length!==1)state='неоднозначно на источнике';
+       else if(sources.length!==1)state='на исходном экране несколько похожих элементов';
        else if(!matches[0].getClientRects().length)state='скрыто';
        else{
-         state='совпадение';
+         state='элемент найден';
          outline(other,matches[0],'match');
        }
      }
@@ -814,7 +815,7 @@ function refreshProbe(){
 function addFindingDefect(e,p,f,feedback){
  if(!e.isTrusted)return;
  const fail=text=>{findingActionMessage={id:f.id,text};feedback.textContent=text};
- if(transfer.isEditing()){transfer.warnEditing();fail('Сохраните или отмените открытый дефект.');return}
+ if(transfer.isEditing()){transfer.warnEditing();fail('Сохраните или отмените описание дефекта.');return}
  const expected=findingTargets.get(f);
  const currentFinding=p.issues.find(i=>i.id===f.id);
  const latest=currentFinding&&findingTargets.get(currentFinding);
@@ -827,7 +828,7 @@ function addFindingDefect(e,p,f,feedback){
    if(matches.length!==1||matches[0]!==expected.el||!expected.el.getClientRects().length||
       !auditDocument(p.doc.defaultView).issues.some(i=>i.code===f.code&&i.selector===f.selector))throw Error();
  }catch{
-   fail('Замечание изменилось. Выберите его заново после проверки.');
+   fail('Замечание изменилось. Дождитесь проверки и выберите его снова.');
    return;
  }
  // Real diagnostics button event, same pin and capture path as picking from the canvas.
@@ -950,7 +951,7 @@ function mount(p,path){
  scenarios.revoke?.();
  Object.assign(p,{issues:[],revision:0,muted:new WeakMap(),state:'loading'});
  const tile=p.tile=document.createElement('article');
- tile.innerHTML='<button><b></b></button><small hidden>Страница недоступна или запрещён iframe</small><div class="mark" hidden></div>';
+ tile.innerHTML='<button><b></b></button><small hidden>Не удалось открыть страницу. Возможно, сайт запрещает показ во фрейме</small><div class="mark" hidden></div>';
  scenarios.mount(p);
  p.error=tile.querySelector('small');p.mark=tile.querySelector('.mark');
  p.badge=tile.querySelector('b');
@@ -1013,7 +1014,7 @@ async function heartbeat(){
        if(f){choose(p,f);break}
      }
    }
- }catch{$('#status').textContent='Стенд отключён';$('#status').dataset.state='error'}
+ }catch{$('#status').textContent='Доска отключена. Откройте её заново';$('#status').dataset.state='error'}
 }
 setInterval(heartbeat,1500);
 

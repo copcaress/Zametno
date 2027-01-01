@@ -25,14 +25,14 @@ form.addEventListener('submit',async e=>{
    const value=input.value.trim();
    const url=new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(value)?value:'http://'+value);
    if(!['http:','https:'].includes(url.protocol)||!['127.0.0.1','localhost','[::1]'].includes(url.hostname)||url.username||url.password)
-     throw Error('Введите адрес локального проекта.');
+     throw Error('Введите локальный адрес, например http://localhost:3000.');
    button.disabled=true;button.textContent='Открываем…';
    const response=await fetch('/api/boards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:url.href})});
-   const data=await response.json();if(!response.ok)throw Error(data.error||'Не удалось открыть стенд.');
+   const data=await response.json();if(!response.ok)throw Error(data.error||'Не удалось открыть доску. Проверьте адрес и повторите.');
    location.assign(data.dashboard);
  }catch(error){
    notice.hidden=false;notice.textContent=error instanceof TypeError?'Проверьте адрес и убедитесь, что проект запущен.':error.message;
-   button.disabled=false;button.textContent='Открыть стенд';
+   button.disabled=false;button.textContent='Открыть проект';
  }
 });
   </script>
@@ -40,12 +40,12 @@ form.addEventListener('submit',async e=>{
 <body>
   <main class="launcher">
     <div class="brand"><img class="brand-mark" src="/zametno.png" width="32" height="32" alt=""><strong>Zametno</strong></div>
-    <h1>Открыть стенд</h1>
+    <h1>Открыть проект</h1>
     <form id="openBoard">
-      <label class="ui-field" for="url"><span class="ui-label">Адрес локального проекта</span>
+      <label class="ui-field" for="url"><span class="ui-label">Адрес проекта</span>
         <input id="url" class="ui-input" name="url" inputmode="url" autocomplete="off" spellcheck="false" required placeholder="http://localhost:3000">
       </label>
-      <button id="board" class="ui-button" type="submit">Открыть стенд</button>
+      <button id="board" class="ui-button" type="submit">Открыть проект</button>
     </form>
     <p id="notice" role="status" hidden></p>
   </main>

@@ -24,7 +24,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' pinned inspector hier
  const compact=await panel.boundingBox();assert(compact.width<=348&&compact.height<260);
  const summary=page.locator('#probeDetails summary');
  await summary.focus();await page.keyboard.press('Space');assert.equal(await page.locator('#probeText').isVisible(),true);
- const raw=await page.locator('#probeText').textContent();for(const part of ['#test-button','Родитель','CSS px','margin','padding','совпадение'])assert(raw.includes(part),part);
+ const raw=await page.locator('#probeText').textContent();for(const part of ['#test-button','Контейнер','CSS px','margin','padding','элемент найден'])assert(raw.includes(part),part);
  await page.keyboard.press('Enter');assert.equal(await page.locator('#probeText').isVisible(),false);
  for(const width of [390,320]){
   await page.setViewportSize({width,height:844});await page.waitForTimeout(100);

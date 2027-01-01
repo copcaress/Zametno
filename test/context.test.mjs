@@ -43,7 +43,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' layer boundaries, sel
  await label.click();await page.click('#issues');
  const primary=page.locator('#findings>.primary');
  assert.match(await primary.innerText(),/390 × 844/);
- assert.match(await primary.innerText(),/Замечаний нет/);
+ assert.match(await primary.innerText(),/Замечаний вёрстки нет/);
  assert.equal(await page.innerText('#issues'),'Замечания · 0');
  assert(await page.locator('#findings details button').count()>0);
  await page.click('#all');

@@ -91,8 +91,11 @@ for(const engine of [chromium,webkit])test(engine.name()+' scenario board',async
  await choose('summary','mixed');await wait(13);
  await page.waitForFunction(()=>!document.querySelector('.scenario-result[data-state=waiting]'));
  const states=await page.locator('.scenario-result').allTextContents();
- assert(states.some(s=>s.includes('Нет цели'))&&states.some(s=>s.includes('Тайм-аут')));
+ assert(states.some(s=>s.includes('Элемент не найден'))&&states.some(s=>s.includes('вовремя')||s.includes('Не дождались')));
  assert.equal(await calls('summary'),14);
+ const reasons=await page.locator('.scenario-result').evaluateAll(nodes=>nodes.map(el=>el.dataset.reason));
+ assert(reasons.includes('missing')&&reasons.includes('timeout'));
+ assert.equal(reasons.filter(reason=>reason==='observed').length,13);
  await choose('summary','unsafe');await wait(9);
  await page.waitForTimeout(900);assert.equal(await calls('summary'),9);
  await choose('summary','pending');

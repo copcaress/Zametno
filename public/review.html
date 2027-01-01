@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Подтверждение данных · Zametno</title>
+  <title>Проверка перед передачей · Zametno</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
   <link rel="stylesheet" href="/ui.css">
   <link rel="stylesheet" href="/review.css">
@@ -14,7 +14,7 @@
   <main class="review">
     <header class="review-heading">
       <div class="brand"><img class="brand-mark" src="/zametno.png" width="28" height="28" alt=""><strong>Zametno</strong></div>
-      <h1 id="title">Подтверждение данных</h1>
+      <h1 id="title">Проверка перед передачей</h1>
       <p class="ui-hint" id="intro"></p>
       <button id="preview" type="button" class="ui-button" hidden>Показать данные</button>
       <p id="status" role="status" hidden></p>
@@ -25,7 +25,7 @@
       <div id="consent" class="ui-card ui-card-body" hidden>
         <h2>Передача агенту</h2>
         <p class="ui-hint" id="consentInfo"></p>
-        <details id="packet"><summary>Данные для агента</summary><pre id="data"></pre><button id="approve" type="button" class="ui-button">Разрешить агенту прочитать один раз</button></details>
+        <details id="packet"><summary>Данные для агента</summary><pre id="data"></pre><button id="approve" type="button" class="ui-button">Разрешить передачу</button></details>
         <div id="resultCode" role="status" hidden><label class="ui-field" for="code"><span class="ui-label">Одноразовый код</span><input id="code" class="ui-input" readonly></label><p class="ui-hint" id="codeInfo"></p></div>
       </div>
     </section>

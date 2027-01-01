@@ -35,7 +35,7 @@
   </div>
   <nav class="head-actions" aria-label="Режим работы">
     <a class="ui-button report-link" data-variant="ghost" data-size="sm" href="/" aria-label="Проверка адаптивности" title="Проверка адаптивности"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Проверка адаптивности</span></a>
-    <button class="ui-button" data-variant="ghost" data-size="sm" id="end" aria-label="Закрыть стенд" title="Закрыть стенд"><svg aria-hidden="true"><use href="#i-close"/></svg><span>Закрыть стенд</span></button>
+    <button class="ui-button" data-variant="ghost" data-size="sm" id="end" aria-label="Закрыть доску" title="Закрыть доску"><svg aria-hidden="true"><use href="#i-close"/></svg><span>Закрыть доску</span></button>
   </nav>
 </header>
 <div class="live-toolbar ui-toolbar" aria-label="Управление экранами">
@@ -47,12 +47,12 @@
   <div class="toolbar-actions">
     <div class="toolbar-group interaction-tools" role="group" aria-label="Действия с экранами">
       <button class="ui-button" data-variant="ghost" data-size="icon-sm" id="reload-all" aria-label="Обновить экраны" title="Обновить экраны"><svg aria-hidden="true"><use href="#i-reload"/></svg></button>
-      <button class="ui-switch" id="sync" aria-pressed="false" title="Повторять совпадающие клики, ввод и прокрутку на всех открытых экранах, в том числе скрытых" aria-describedby="sync-caution"><span class="ui-switch-track" aria-hidden="true"></span><span>Синхронизация</span></button>
+      <button class="ui-switch" id="sync" aria-pressed="false" title="Повторять действия на открытых экранах, в том числе скрытых" aria-describedby="sync-caution"><span class="ui-switch-track" aria-hidden="true"></span><span>Синхронизация</span></button>
     </div>
     <span class="ui-separator toolbar-separator" data-orientation="vertical" aria-hidden="true"></span>
     <div class="toolbar-group zoom-tools" role="group" aria-label="Масштаб отображения">
       <label class="scale" for="zoom"><span>Масштаб</span><input class="ui-slider" type="range" min="25" max="100" step="5" value="65" id="zoom"><output id="zoom-value" for="zoom">65%</output></label>
-      <button class="ui-button" data-variant="outline" data-size="sm" id="fit" title="Вписать экраны в рабочую область">Вписать</button>
+      <button class="ui-button" data-variant="outline" data-size="sm" id="fit" title="Показать экраны целиком">Вписать</button>
     </div>
     <button class="ui-button" data-size="sm" id="catalog-toggle" aria-expanded="false" aria-controls="catalog"><svg aria-hidden="true"><use href="#i-plus"/></svg>Добавить экран</button>
   </div>
@@ -60,7 +60,7 @@
 <div class="live-status">
   <span id="status" role="status">Открываем экраны…</span>
   <span id="coverage" class="coverage"></span>
-  <p id="sync-caution" class="sync-caution">Клики, ввод и прокрутка могут повториться на всех экранах, в том числе скрытых. Это может отправить несколько запросов и сохранить изменения. Используйте тестовые данные.</p>
+  <p id="sync-caution" class="sync-caution">Клики, ввод и прокрутка повторяются даже на скрытых экранах. Действия могут менять данные приложения или отправлять несколько запросов. Используйте тестовые данные.</p>
 </div>
 <main class="live-workspace">
   <aside class="device-panel ui-panel" id="catalog" hidden aria-labelledby="catalog-title">
@@ -78,7 +78,7 @@
     <div class="ui-empty live-empty" id="empty-state"><svg aria-hidden="true"><use href="#i-device"/></svg><h2 id="empty-title">Нет экранов</h2><p id="empty-note">Откройте проект или выберите другую группу экранов.</p><button class="ui-button" id="add"><svg aria-hidden="true"><use href="#i-plus"/></svg>Добавить экран</button></div>
   </section>
   <aside class="live-inspector ui-panel" id="inspector" hidden aria-labelledby="inspector-title">
-    <div class="panel-top"><h2 id="inspector-title">Замечания вёрстки</h2><button class="ui-button" data-variant="ghost" data-size="icon-sm" id="close-inspector" aria-label="Закрыть инспектор" title="Закрыть инспектор"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="panel-top"><h2 id="inspector-title">Замечания вёрстки</h2><button class="ui-button" data-variant="ghost" data-size="icon-sm" id="close-inspector" aria-label="Закрыть замечания" title="Закрыть замечания"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <div id="findings"></div>
   </aside>
 </main>
@@ -87,10 +87,10 @@
     <div class="tile-chrome">
       <div class="tile-top">
         <div class="tile-title"><span class="live-indicator" role="img" aria-label="Экран открывается"></span><strong></strong><span class="resolution"></span></div>
-        <button class="ui-button remove" data-variant="ghost" data-size="icon-sm" aria-label="Удалить экран" title="Удалить экран"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        <button class="ui-button remove" data-variant="ghost" data-size="icon-sm" aria-label="Убрать экран" title="Убрать экран"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="tile-options">
-        <label class="select-wrap"><select class="ui-select engine" data-size="sm" aria-label="Движок"><option value="chromium">Chromium</option><option value="webkit">WebKit</option></select></label>
+        <label class="select-wrap"><select class="ui-select engine" data-size="sm" aria-label="Браузерный движок"><option value="chromium">Chromium</option><option value="webkit">WebKit</option></select></label>
         <div class="ui-button-group icon-group" role="group" aria-label="Действия с экраном">
           <button class="ui-button theme" data-variant="ghost" data-size="icon-sm" aria-label="Переключить тему" title="Переключить тему"><svg aria-hidden="true"><use href="#i-sun"/></svg></button>
           <button class="ui-button rotate" data-variant="ghost" data-size="icon-sm" aria-label="Повернуть экран" title="Повернуть экран"><svg aria-hidden="true"><use href="#i-rotate"/></svg></button>
@@ -104,7 +104,7 @@
         <button class="ui-button small-apply" data-variant="outline" data-size="icon-sm" type="submit" aria-label="Применить размеры" title="Применить размеры"><svg aria-hidden="true"><use href="#i-check"/></svg></button>
       </form>
     </div>
-    <div class="screen" tabindex="0" role="application" aria-label="Интерактивная страница"><img draggable="false" alt="" hidden><div class="screen-state">Загрузка…</div></div>
+    <div class="screen" tabindex="0" role="application" aria-label="Экран проекта"><img draggable="false" alt="" hidden><div class="screen-state">Загрузка…</div></div>
     <span class="tile-url"></span>
   </article>
 </template>

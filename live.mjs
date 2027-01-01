@@ -32,7 +32,7 @@ async function retireUnused(){
   for(const [e,p] of browserPromises)if(![...sessions.values()].some(s=>[...s.panes.values()].some(x=>x.cfg.engine===e))){browserPromises.delete(e);closing.push(p.then(b=>b.close()).catch(()=>{}))}
   await Promise.all(closing)
 }
-function workspace(id){const s=sessions.get(id);if(!s||s.closed)throw Error('Сессия закрыта. Попроси агента открыть стенд заново.');s.touched=Date.now();return s}
+function workspace(id){const s=sessions.get(id);if(!s||s.closed)throw Error('Сессия закрыта. Попросите агента открыть проект заново.');s.touched=Date.now();return s}
 function pane(s,id){const p=s.panes.get(id);if(!p)throw Error('Экран не найден');return p}
 function publicPane(p){return {id:p.id,...p.cfg,ready:!!p.page&&!p.error,loading:p.loading,error:p.error||null,url:p.page?.url()||p.url,revision:p.revision}}
 function publicWorkspace(s){return {id:s.id,project:s.project,url:s.url,panes:[...s.panes.values()].map(publicPane),devices}}
@@ -143,7 +143,7 @@ async function mirrorTo(s,p,input,signature,sourceURL){
  dirty(p);return null
 }
 function addPane(s,input){
- if(reserved>=MAX)throw Error('До четырёх живых экранов одновременно. Закрой один экран или другую сессию.');
+ if(reserved>=MAX)throw Error('Можно открыть до четырёх экранов. Уберите один экран или закройте другую доску.');
  const p={id:random(),cfg:config(input),url:s.url,context:null,page:null,loading:true,error:null,revision:0,queue:Promise.resolve(),pending:0,frame:null,lastFrame:0,errors:[]};
  reserved++;s.panes.set(p.id,p);void queue(p,()=>setUp(s,p));return p
 }
@@ -155,7 +155,7 @@ export function createLive(input){
  for(const s of sessions.values())if(s.url===url&&!s.closed){s.touched=Date.now();return publicWorkspace(s)}
  const requested=Array.isArray(input.panes)&&input.panes.length?input.panes.slice(0,MAX):[{preset:'android',label:'Galaxy / Xiaomi',width:360,height:800},{preset:'iphone',width:390,height:844},{preset:'desktop'}];
  const count=reserved;
- if(count+requested.length>MAX)throw Error('Закрой предыдущий живой стенд перед запуском нового (максимум 4 экрана).');
+ if(count+requested.length>MAX)throw Error('Закройте предыдущую доску, чтобы открыть новую. Можно открыть до четырёх экранов.');
  const s={id:random(),url,project,panes:new Map(),touched:Date.now(),closed:false,syncQueue:Promise.resolve()};sessions.set(s.id,s);
  for(const c of requested)addPane(s,c);
  return publicWorkspace(s)

@@ -33,7 +33,7 @@ test('actual breakpoint render, detection, clean control, agent report and live 
   await mkdir('.lab-dev/cleanup-review',{recursive:true});await page.screenshot({path:'.lab-dev/cleanup-review/launcher-chromium-1440.png'});
   assert.equal(await page.locator('#run,.results,.tile,#export').count(),0);
   assert.equal(await page.locator('a[href*="review"]').count(),0);
-  await page.fill('#url','https://example.com');await page.click('#board');assert.match(await page.locator('#notice').innerText(),/локального/);
+  await page.fill('#url','https://example.com');await page.click('#board');assert.match(await page.locator('#notice').innerText(),/локальный адрес/);
   await page.fill('#url',origin+'/demo.html');await page.click('#board');
   await page.waitForFunction(()=>document.querySelectorAll('article.ready').length===15);
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');

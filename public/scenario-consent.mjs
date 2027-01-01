@@ -1,27 +1,19 @@
 const profiles=panes=>panes.map(({id,width,height})=>({id,width,height}));
-const reasonFor=(state,message)=>{
- if(state==='verified')return 'observed';
- if(state==='waiting')return 'pending';
- if(message.includes('Тайм-аут'))return 'timeout';
- if(message.includes('Нет цели'))return 'missing';
- if(/Несколько|неоднозначен/.test(message))return 'ambiguous';
- if(message.includes('запрещённая'))return 'unsafe';
- if(message.includes('документ'))return 'changed';
- return 'unavailable';
-};
+// Reason codes are independent of presentation and never derived from translated UI.
+const reasons=new Set(['observed','pending','timeout','missing','ambiguous','unsafe','changed','unavailable']);
 export function consent(config,panes,choose,current,observed){
  const dialog=document.createElement('dialog');
  const preview=document.createElement('pre'),approve=document.createElement('button'),
   cancel=document.createElement('button'),code=document.createElement('output');
  dialog.id='scenarioReview';dialog.className='ui-dialog';dialog.setAttribute('aria-labelledby','scenarioReviewTitle');
  const title=document.createElement('h2'),description=document.createElement('p'),actions=document.createElement('div');
- title.id='scenarioReviewTitle';title.className='ui-dialog-title';title.textContent='Разрешить агенту запустить сценарий?';
- description.className='ui-dialog-description';description.textContent='Запуск перезапустит все экраны и приостановит синхронизацию.';
+ title.id='scenarioReviewTitle';title.className='ui-dialog-title';title.textContent='Запустить сценарий через агента?';
+ description.className='ui-dialog-description';description.textContent='Сценарий обновит все экраны и остановит синхронизацию. Агент получит право на один запуск.';
  actions.className='ui-dialog-actions';approve.className='ui-button';cancel.className='ui-button';cancel.dataset.variant='outline';
  actions.append(approve,cancel);dialog.append(title,description,preview,code,actions);
  document.body.append(dialog);
- approve.textContent='Разрешить один запуск';
- cancel.textContent='Отменить';
+ approve.textContent='Разрешить запуск';
+ cancel.textContent='Отмена';
  let grant,seen;
  const revoke=()=>{grant=null;code.textContent='';dialog.close()};
  dialog.oncancel=revoke;
@@ -44,7 +36,7 @@ export function consent(config,panes,choose,current,observed){
    const key=crypto.randomUUID().replaceAll('-',''),expires=performance.now()+120000;
    grant={key,item,valid:()=>performance.now()<expires&&valid()};
    approve.hidden=true;
-   code.textContent='Код для агента на 2 минуты · '+key;
+   code.textContent='Вставьте код в чат агента в течение 2 минут: '+key;
 
    cancel.focus();
    setTimeout(()=>{if(grant?.key===key)revoke()},120000);
@@ -74,7 +66,7 @@ export function consent(config,panes,choose,current,observed){
   }else if(current()){
    data={scenario:current().id,panes:profiles(panes).map((profile,i)=>{
     const p=panes[i],result=p.result;
-    let state=result.dataset.state||'skipped',reason=reasonFor(state,result.textContent);
+    let state=result.dataset.state||'skipped',reason=reasons.has(result.dataset.reason)?result.dataset.reason:'unavailable';
     if(state==='verified'&&!observed(p)){state='skipped';reason='changed'}
     return {...profile,state,reason,step:p.step||0};
    })};

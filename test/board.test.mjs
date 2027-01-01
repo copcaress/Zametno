@@ -197,7 +197,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      assert.equal(await taps.count(),2);
      await taps.first().click();
      await page.waitForSelector('.mark:not([hidden])');
-     assert(await page.getByText('Проверьте, не задумано ли это.').isVisible());
+     assert(await page.getByText('Возможно, это часть дизайна. Проверьте вручную.').isVisible());
      await page.getByText('Технические данные',{exact:true}).click();
      assert(await page.getByText(origin,{exact:false}).first().isVisible());
      assert(!/sensitive|secret|private/.test(await page.locator('#findings').innerText()));
