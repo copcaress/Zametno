@@ -131,9 +131,18 @@ server.listen(0,'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address()
   // Genuine fixture source edit, not an injected DOM or a fake fixture result.
   await writeFile(css,'button{width:120px;height:40px;vertical-align:top}');
   await page.click('#inspect');
+  await page.evaluate(()=>{
+   window.__verifyLoaded=new WeakSet();
+   for(const frame of document.querySelectorAll('article iframe')){
+    frame.addEventListener('load',()=>window.__verifyLoaded.add(frame),{once:true});
+   }
+  });
   const frames=page.frames().filter(f=>f.parentFrame());
   await Promise.all([...frames.map(f=>page.waitForEvent('framenavigated',{predicate:frame=>frame===f,timeout:20000})),page.click('#reload')]);
-  await page.waitForFunction(()=>document.querySelectorAll('article.ready').length===15);
+  await page.waitForFunction(()=>[...document.querySelectorAll('article iframe')].length===15&&
+   [...document.querySelectorAll('article iframe')].every(frame=>
+    window.__verifyLoaded.has(frame)&&frame.closest('article').classList.contains('ready')&&
+    frame.contentDocument?.readyState==='complete'&&frame.contentDocument.fonts.status==='loaded'));
   await page.click('#inspect');await pin();
   assert.equal(await page.getAttribute('#verdict','data-status'),'fixed',await page.innerText('#verdict'));
   await page.click('#share');

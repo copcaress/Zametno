@@ -277,7 +277,13 @@ for(const engine of [chromium,webkit])test('VERIFY-01 '+engine.name(),{timeout:6
   page.setDefaultTimeout(5000);
   const fixture=path.join(temp,'fixture.css');
   await writeFile(fixture,'');
-  await page.route('**/SECRET*',async route=>route.fulfill({contentType:'text/html',body:`<!doctype html><style>body{margin:0}button{width:120px;height:20px;vertical-align:top}${await readFile(fixture,'utf8')}</style><button id="SECRET">SECRET</button><button id="other" style="height:40px">B</button>`}));
+  // Navigation can precede iframe load while an ordinary resource is pending.
+  // Keep this synthetic resource slower than the former fixed 350 ms delay.
+  await page.route('**/verify-delayed.svg',async route=>{
+   await sleep(650);
+   return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'});
+  });
+  await page.route('**/SECRET*',async route=>route.fulfill({contentType:'text/html',body:`<!doctype html><style>body{margin:0}button{width:120px;height:20px;vertical-align:top}${await readFile(fixture,'utf8')}</style><button id="SECRET">SECRET</button><button id="other" style="height:40px">B</button><img hidden src="/verify-delayed.svg">`}));
   await page.goto(board.dashboard);
   await page.waitForFunction(()=>document.querySelectorAll('article.ready').length===4);
   const target=page.frameLocator('article iframe').nth(3).locator('#SECRET');
@@ -318,9 +324,19 @@ for(const engine of [chromium,webkit])test('VERIFY-01 '+engine.name(),{timeout:6
   ]){
    await writeFile(fixture,style);
    await page.click('#inspect');
+   // Capture each *new* iframe load before reload; old ready classes can still
+   // be visible immediately after framenavigated. Then wait for the real board audit.
+   await page.evaluate(()=>{
+    window.__verifyLoaded=new WeakSet();
+    for(const frame of document.querySelectorAll('article iframe')){
+     frame.addEventListener('load',()=>window.__verifyLoaded.add(frame),{once:true});
+    }
+   });
    const frames=page.frames().filter(f=>f.parentFrame());
    await Promise.all([ ...frames.map(f=>page.waitForEvent('framenavigated',frame=>frame===f)),page.click('#reload') ]);
-   await sleep(350);
+   await page.waitForFunction(()=>[...document.querySelectorAll('article iframe')].every(frame=>
+    window.__verifyLoaded.has(frame)&&frame.closest('article').classList.contains('ready')&&
+    frame.contentDocument?.readyState==='complete'&&frame.contentDocument.fonts.status==='loaded'),{},{timeout:10000});
    if(repeat==='other')await page.frameLocator('article iframe').nth(3).locator('#other').click();
    else if(repeat)await target.click();
    await pin();
