@@ -1246,7 +1246,7 @@ $('#reload').onclick=()=>{for(const p of panes)if(!p.tile.classList.contains('of
 }};
 const dialog=$('#consent');
 function toggle(value){stopMirror(panes);sync=value;lastAction=null;$('#sync').setAttribute('aria-pressed',String(sync));status();publish()}
-$('#sync').onclick=()=>{if(sync)toggle(false);else{$('#mirrorForms').checked=false;dialog.returnValue='';dialog.showModal()}};
+$('#sync').onclick=()=>{if(sync)toggle(false);else{$('#mirrorForms').checked=false;$('#syncAdvanced').open=false;dialog.returnValue='';dialog.showModal()}};
 dialog.onclose=()=>{if(dialog.returnValue==='yes')toggle(true)};
 let surfaceFrame=0;
 new ResizeObserver(()=>{if(!surfaceFrame)surfaceFrame=requestAnimationFrame(()=>{surfaceFrame=0;position()})}).observe(surface);

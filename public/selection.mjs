@@ -163,6 +163,7 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
   grantRevoke.hidden=!active;grantRevoke.disabled=submitting;
   copy.disabled=!active||submitting;copy.hidden=!active;
   $('#basketPrompt').hidden=!active;
+  $('#basketInstruction').textContent=active?'Вставьте запрос в чат агента. Доступ — 2 минуты.':'Одно чтение каждого дефекта · 2 минуты';
   if(!active)prompt.value='';
  }
  function clearFeedback(){
@@ -199,7 +200,7 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
    const label=document.createElement('label'),checkbox=document.createElement('input'),content=document.createElement('span');
    row.className='defect-row';row.dataset.defectId=item.packet.defectId;text.className='defect-row-text';meta.className='defect-row-meta';description.className='defect-row-description';
    const measured=item.packet.affected.some(a=>a.rules.length>0);
-   meta.textContent=item.packet.profile.width+' × '+item.packet.profile.height+' px'+(!measured?' · Замечание вручную':'')+(item.status==='sent'?' · Передан':item.status==='unknown'?' · Передача не подтверждена':'');
+   meta.textContent=item.packet.profile.width+' × '+item.packet.profile.height+' px'+(!measured?' · Добавлено вручную':'')+(item.status==='sent'?' · Передан':item.status==='unknown'?' · Передача не подтверждена':'');
    description.textContent=item.packet.description;
    label.className='defect-select';checkbox.type='checkbox';checkbox.checked=selectedDefects.has(item.packet.defectId);
    checkbox.disabled=!!active||submitting;checkbox.setAttribute('aria-label','Выбрать дефект '+(index+1));

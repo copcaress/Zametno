@@ -46,7 +46,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      page.setDefaultTimeout(6500);
      await page.goto(b.dashboard);
      await page.waitForFunction(n=>document.querySelectorAll('article.ready').length===n,count);
-     await page.click('#sync');await page.check('#mirrorForms');await page.click('#enable');await page.waitForSelector('#sync[aria-pressed=true]');
+     await page.click('#sync');await page.click('#syncAdvanced summary');await page.check('#mirrorForms');await page.click('#enable');await page.waitForSelector('#sync[aria-pressed=true]');
      const first=page.frameLocator('iframe').first();
      const click=s=>first.locator(s).click();
      await click('#start');await click('#open');

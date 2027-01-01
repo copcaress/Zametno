@@ -41,7 +41,7 @@
  <div class="defect-compose-heading"><h2 id="defectTitle">Новый дефект</h2><span id="defectContext" class="ui-hint"></span></div>
  <form id="defectForm">
   <label class="ui-field"><span class="ui-label">Что исправить?</span><textarea id="defectNote" class="ui-textarea" required maxlength="600" rows="2" placeholder="Например, цвет неактивной кнопки отличается на соседних экранах"></textarea></label>
-  <p id="defectConsent" class="ui-hint">Дефект сохранится здесь. Перед отправкой можно проверить описание и данные.</p>
+  <p id="defectConsent" class="ui-hint">Не включайте личные данные в описание.</p>
   <p id="defectError" class="ui-hint" role="alert" hidden>Элемент изменился. Скопируйте описание, затем выберите элемент заново.</p>
   <details id="defectDetails" class="board-details"><summary>Данные для агента</summary><pre id="defectPreview"></pre></details>
   <div class="defect-compose-actions"><button type="button" class="ui-button" data-variant="outline" id="cancelDefect">Отмена</button><button class="ui-button primary" aria-keyshortcuts="Meta+Enter Control+Enter" title="⌘ / Ctrl + Enter">Сохранить</button></div>
@@ -53,15 +53,15 @@
  <div id="basketEmpty" class="ui-empty"><strong>Пока нет дефектов</strong><p>Закрепите элемент на холсте и добавьте дефект.</p></div>
  <ol id="basketItems" aria-label="Сохранённые дефекты"></ol>
  <div id="basketActions" hidden>
-  <p id="basketConsent" class="ui-hint">Агент получит выбранные описания, схемы, размеры и стили. Тексты приложения, значения полей и снимки не передаются. Не включайте личные данные в описание.</p>
+  <p id="basketConsent" class="ui-hint">Агент получит описания, схемы, размеры и стили. Без текста страниц, снимков и значений полей.</p>
   <button type="button" class="ui-button primary" id="approveDefects">Разрешить передачу</button>
   <button type="button" class="ui-button" data-variant="outline" id="revokeDefects" hidden>Отозвать доступ</button>
   <button type="button" class="ui-button primary" id="copyDefects" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Скопировать запрос</span></button>
-  <p class="ui-hint"><span id="basketInstruction">После разрешения скопируйте запрос в чат агента. Доступ на одно чтение каждого дефекта действует 2 минуты.</span></p>
+  <p class="ui-hint"><span id="basketInstruction">Одно чтение каждого дефекта · 2 минуты</span></p>
   <label id="basketPrompt" class="ui-field" hidden><span class="ui-label">Запрос для агента</span><textarea readonly id="chatRequest" class="ui-textarea" rows="3"></textarea></label>
  </div>
  <p id="basketStatus" class="ui-hint" role="status"></p>
- <p id="basketLifetime" class="ui-hint" hidden>После обновления страницы список очистится.</p>
+ <p id="basketLifetime" class="ui-hint" hidden>При обновлении список очистится</p>
 </dialog>
 
 <section hidden id="comparison" class="ui-popover"><div role="status" id="verdict"></div><details class="board-details"><summary>Измерения до и после</summary><div id="pair"></div><pre id="numbers"></pre></details><button id="forget" class="ui-button" data-variant="outline" data-size="sm">Сбросить сравнение</button></section>
@@ -98,7 +98,7 @@
   <div class="zoom-controls"><button id="minus" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Уменьшить">−</button><input id="zoom" class="ui-slider" type="range" min="5" max="200" step="1"><button id="plus" class="ui-button" data-variant="ghost" data-size="icon-sm" aria-label="Увеличить">+</button><button id="fit" class="ui-button" data-variant="outline" data-size="sm">Вписать</button></div>
  </footer>
 </aside>
-<dialog id="consent" class="ui-dialog" aria-labelledby="consentTitle"><h2 id="consentTitle" class="ui-dialog-title">Синхронизировать экраны?</h2><p class="ui-dialog-description">Клики, ввод и прокрутка повторятся на других участвующих экранах, даже скрытых. Это может изменить данные или отправить несколько запросов. Используйте тестовые данные.</p><p class="ui-hint">Обычная форма отправляется один раз. Остальные экраны могут открыть ту же страницу после отправки.</p><div class="option-panel"><label class="ui-check form-option"><input id="mirrorForms" type="checkbox"><span>Повторять отправку форм без перехода</span></label><p class="ui-hint caution">Только для тестовых форм без записи данных. Каждый экран может отправить отдельный запрос.</p></div><form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline" value="cancel">Отмена</button><button class="ui-button" value="yes" id="enable">Синхронизировать</button></form></dialog>
+<dialog id="consent" class="ui-dialog" aria-labelledby="consentTitle"><h2 id="consentTitle" class="ui-dialog-title">Синхронизировать экраны?</h2><p class="ui-dialog-description">Действия повторятся на участвующих экранах, даже скрытых. Они могут изменить данные в приложении. Используйте тестовые данные.</p><details class="board-details sync-advanced" id="syncAdvanced"><summary>Дополнительно</summary><div class="option-panel"><label class="ui-check form-option"><input id="mirrorForms" type="checkbox"><span>Повторять отправку форм без перехода</span></label><p class="ui-hint caution">Только для тестовых форм без записи данных: каждый экран может отправить запрос.</p><p class="ui-hint caution">Обычные формы отправляются один раз.</p></div></details><form method="dialog" class="ui-dialog-actions"><button class="ui-button" data-variant="outline" value="cancel">Отмена</button><button class="ui-button" value="yes" id="enable">Синхронизировать</button></form></dialog>
 <dialog id="paneSync" class="ui-dialog" aria-labelledby="syncTitle"><h2 id="syncTitle" class="ui-dialog-title"></h2>
 <p id="syncTarget" class="ui-dialog-description"></p>
 <p id="syncReason" class="ui-hint caution" hidden></p>

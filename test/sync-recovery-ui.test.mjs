@@ -30,7 +30,9 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      const page=await browser.newPage({viewport:{width:1440,height:900}});
      page.setDefaultTimeout(7500);
      await page.goto(b.dashboard);await page.waitForFunction(()=>document.querySelectorAll('article.ready').length===2);
-     await page.click('#sync');assert(!(await page.locator('#mirrorForms').isChecked()));await page.click('#enable');
+     await page.click('#sync');assert(!(await page.locator('#mirrorForms').isVisible()));assert(!(await page.locator('#mirrorForms').isChecked()));
+     await page.click('#syncAdvanced summary');await page.check('#mirrorForms');await page.keyboard.press('Escape');
+     await page.click('#sync');assert(!(await page.locator('#mirrorForms').isVisible()));assert(!(await page.locator('#mirrorForms').isChecked()));await page.click('#enable');
      const source=page.frameLocator('iframe').first(),target=page.frameLocator('iframe').last();
      await source.locator('#go').click();
      const recovery=page.locator('.sync-recover').last();
