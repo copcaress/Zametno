@@ -84,15 +84,21 @@ test('two installed-format clients use one real server; separate projects, error
 });
 
 test('real stdio client timeout is distinguishable from server error; reconnect re-reads status without replaying a mutation',{timeout:20_000},async()=>{
-  let requests=0,slow=true;
+  let requests=0,slow=false;
   const server=await listen((req,res)=>{
-    if(req.url==='/api/health')return json(res,{instance,version});
-    if(req.url==='/api/current'){requests++;if(slow){setTimeout(()=>{if(!res.destroyed)json(res,{id:null})},700);return;}return json(res,{id:null});}
+    if(req.url==='/api/health')return json(res,{name:'zametno',instance,version});
+    // Deliberately keep the response pending for the slow request. Do not rely
+    // on a short sleep racing the transport timeout under concurrent QA load.
+    if(req.url==='/api/current'){requests++;if(slow)return;return json(res,{id:null});}
     res.statusCode=404;json(res,{error:'unknown endpoint'});
   });
   const env={...process.env,ZAMETNO_TEST_ORIGIN:origin(server)},spec={command:process.execPath,args:[join(root,'mcp.mjs')]};let a,b;
-  try{a=await connect(spec,env,'timeout-host');await assert.rejects(call(a,'audit_status',{}, {timeout:100}),/timed out|timeout/i);assert.equal(requests,1);await a.close();a=null;slow=false;
-    b=await connect(spec,env,'reconnect-host');assert.deepEqual(data(await call(b,'audit_status')),{status:'no reports'});assert.equal(requests,2);
+  try{a=await connect(spec,env,'timeout-host');
+    // Warm up the exact endpoint and validate the health handshake. Then
+    // explicitly exercise an outstanding status request with a bounded timeout.
+    assert.deepEqual(data(await call(a,'audit_status')),{status:'no reports'});assert.equal(requests,1);slow=true;
+    await assert.rejects(call(a,'audit_status',{}, {timeout:2000}),/timed out|timeout/i);assert.equal(requests,2);await a.close();a=null;slow=false;
+    b=await connect(spec,env,'reconnect-host');assert.deepEqual(data(await call(b,'audit_status')),{status:'no reports'});assert.equal(requests,3);
     const err=await call(b,'get_live_state',{id:'0'.repeat(16)});assert.equal(err.isError,true);assert.match(err.content[0].text,/unknown endpoint/);
   }finally{await a?.close();await b?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
