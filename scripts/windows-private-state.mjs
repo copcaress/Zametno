@@ -46,7 +46,14 @@ if ($env:ZAMETNO_ACL_PROTECT) {
  Set-Acl -LiteralPath $item.FullName -AclObject $acl
  Check-Path $item.FullName 'directory'
 }
-foreach ($entry in @(ConvertFrom-Json -InputObject $env:ZAMETNO_ACL_ITEMS)) { Check-Path $entry.path $entry.kind }`;
+# Windows PowerShell 5.1 and newer pwsh differ in enumeration of an
+# empty JSON array. Protection-only calls do not need a path loop.
+if ($env:ZAMETNO_ACL_ITEMS -and $env:ZAMETNO_ACL_ITEMS -ne '[]') {
+ foreach ($entry in @(ConvertFrom-Json -InputObject $env:ZAMETNO_ACL_ITEMS)) {
+  if (-not $entry.path -or $entry.kind -notin @('file','directory')) { throw 'Invalid private state check' }
+  Check-Path $entry.path $entry.kind
+ }
+}`;
 const encoded=Buffer.from(checkScript,'utf16le').toString('base64');
 async function windowsAcl(items,protect=''){
  if(process.platform!=='win32')return;
