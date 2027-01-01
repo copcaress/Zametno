@@ -17,7 +17,7 @@ Zametno is a local responsive design testing tool for web developers. Compare ph
 
 Ask your coding agent to install Zametno from an authorized local bundle and provide its trusted SHA-256 manifest digest. Once you approve installation, the verified bundle installs the bundled Node runtime and registers the Codex plugin. Open a new project chat and say **“Launch Zametno”**. The agent discovers your local app, verifies the development server and opens the live board. Inspect the actual ready panes instead of assuming 15 loaded.
 
-- [Agent-first private repository test](docs/agent-first-test.ru.md)
+- [Agent-first repository test](docs/agent-first-test.ru.md)
 - [Verified bundle installation, doctor, update and removal](docs/agent01-install.ru.md)
 - [Claude Code, Copilot, Cursor and generic stdio clients](docs/mcp-clients.ru.md) · [MCP contract](docs/mcp-contract.md)
 - [Standalone launch and platform details](docs/platform.ru.md) · [Support and acceptance matrix](docs/support-matrix.md)
