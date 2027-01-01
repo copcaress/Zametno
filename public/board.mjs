@@ -27,6 +27,75 @@ const scenarios=scenarioMenu(config,panes,connect,()=>{
 const canvas=$('main'),aside=$('aside');
 $('.project strong').textContent=config.project;
 const surface=$('#canvas'),catalog=$('#catalog'),diagnostics=$('#diagnostics');
+// Only pointer-triggered workspace changes need motion; shortcuts stay immediate.
+let keyboardMotion=false;
+document.addEventListener('keydown',()=>{keyboardMotion=true;document.body.classList.add('keyboard-motion');stopWorkspaceMotion()},true);
+document.addEventListener('pointerdown',()=>{keyboardMotion=false;document.body.classList.remove('keyboard-motion')},true);
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const motionEase='cubic-bezier(.23,1,.32,1)';
+const workspaceAnimations=new Map();
+function stopWorkspaceMotion(){
+ for(const a of workspaceAnimations.values())a.cancel();
+ workspaceAnimations.clear();
+ aside.classList.remove('panel-leaving');
+}
+function playWorkspaceMotion(element,keyframes,duration,done){
+ const animation=element.animate(keyframes,{duration,easing:motionEase});
+ workspaceAnimations.set(element,animation);
+ animation.onfinish=()=>{
+   if(workspaceAnimations.get(element)!==animation)return;
+   workspaceAnimations.delete(element);done?.();
+ };
+}
+reduceMotion.addEventListener('change',()=>{if(reduceMotion.matches)stopWorkspaceMotion()});
+function workspaceMotion(change,enabled=true){
+ const mini=$('#collapsedPanel'),dock=$('.board-tools');
+ if(!enabled||keyboardMotion||reduceMotion.matches){stopWorkspaceMotion();change();return}
+ const wasOpen=!aside.hidden,section=diagnostics.hidden?catalog:diagnostics;
+ const wasLeaving=aside.classList.contains('panel-leaving');
+ const previousOpacity=aside.hidden&&!wasLeaving?0:Number(getComputedStyle(aside).opacity);
+ const previousPanelTransform=aside.hidden&&!wasLeaving?'none':getComputedStyle(aside).transform;
+ const beforeDock=dock.getBoundingClientRect();
+ const before=new Map(panes.filter(p=>p.tile&&!p.tile.inert&&!p.tile.classList.contains('off')).map(p=>[p,p.tile.getBoundingClientRect()]));
+ stopWorkspaceMotion();change();
+ const isOpen=!aside.hidden,newSection=diagnostics.hidden?catalog:diagnostics;
+ const afterDock=dock.getBoundingClientRect(),dx=beforeDock.x-afterDock.x,dy=beforeDock.y-afterDock.y;
+ const drawer=matchMedia('(max-width:740px)').matches;
+ const panelStart=drawer&&isOpen?(wasLeaving?previousPanelTransform:'translateY(12px)'):'none';
+ if(wasOpen!==isOpen||wasLeaving){
+   if(isOpen){
+     playWorkspaceMotion(aside,[{opacity:previousOpacity,transform:panelStart},{opacity:1,transform:'none'}],180);
+   }else{
+     // The actual panel exits, but is already logically hidden, inert and has
+     // no pointer events. Never clone controls or retain a second interactive rail.
+     aside.classList.add('panel-leaving');
+     const start=drawer?previousPanelTransform:'none';
+     const end=drawer?'translateY(12px)':'none';
+     playWorkspaceMotion(aside,[{opacity:previousOpacity,transform:start},{opacity:0,transform:end}],120,()=>aside.classList.remove('panel-leaving'));
+     playWorkspaceMotion(mini,[{opacity:0},{opacity:1}],150);
+   }
+ }else if(isOpen&&section!==newSection){
+   playWorkspaceMotion(newSection,[{opacity:.55},{opacity:1}],145);
+ }
+ if(Math.abs(dx)+Math.abs(dy)>1){
+   // On a narrow viewport the dock must never travel over the drawer's controls.
+   // Reposition its hit area immediately and animate only a short settling offset.
+   const travel=drawer?Math.max(-4,Math.min(4,dy)):dy;
+   playWorkspaceMotion(dock,[{translate:`${dx}px ${travel}px`},{translate:'0px 0px'}],180);
+ }
+ // FLIP keeps actual device CSS dimensions, viewport state and the camera
+ // snapshot intact; only the composited presentation of a surviving tile moves.
+ for(const p of panes){
+   if(!p.tile||p.tile.inert||p.tile.classList.contains('off'))continue;
+   const old=before.get(p),next=p.tile.getBoundingClientRect();
+   if(!old){playWorkspaceMotion(p.tile,[{opacity:.6},{opacity:1}],130);continue}
+   if(!next.width||!next.height||!old.width||!old.height)continue;
+   const x=old.x-next.x,y=old.y-next.y,sx=old.width/next.width,sy=old.height/next.height;
+   if(Math.abs(x)+Math.abs(y)+Math.abs(sx-1)*100+Math.abs(sy-1)*100<1)continue;
+   playWorkspaceMotion(p.tile,[{transformOrigin:'top left',transform:`translate(${x}px,${y}px) scale(${sx},${sy})`},{transformOrigin:'top left',transform:'none'}],180);
+ }
+}
+
 const media=matchMedia('(max-width:980px)');
 let mode='all',manual=null,scale=1,nextId=Math.max(...panes.map(p=>p.id))+1;
 const type=p=>p.width<600?'phone':p.width<1100?'tablet':'web';
@@ -342,7 +411,7 @@ function escapeBoard(e){
    if(!transfer.cancelDraft()){inspectMode(false);cursor(true)}
    return true;
  }
- if(focus||comparing){grid();return true}
+ if(focus||comparing){stopWorkspaceMotion();grid();return true}
  if(active||picked.size||selected){clearSelection();surface.focus({preventScroll:true});return true}
  return false;
 }
@@ -444,7 +513,7 @@ function side(open){
  const toggle=$('#sidebar'),mini=$('#collapsedPanel');
  const focused=document.activeElement===toggle;
  const slot=open?$(diagnostics.hidden?'#catalogPanelToggle':'#diagnosticsPanelToggle'):mini;
- aside.hidden=!open;mini.hidden=open;document.body.classList.toggle('wide',!open);
+ aside.hidden=aside.inert=!open;mini.hidden=open;document.body.classList.toggle('wide',!open);
  if(toggle.parentElement!==slot){slot.append(toggle);if(focused)toggle.focus({preventScroll:true})}
  if(!open)$('#issues').setAttribute('aria-pressed','false');
  toggle.setAttribute('aria-pressed',String(open));toggle.setAttribute('aria-expanded',String(open));
@@ -454,7 +523,7 @@ function inspector(open){
  diagnostics.hidden=!open;catalog.hidden=open;side(true);
  $('#issues').setAttribute('aria-pressed',String(open));position();findings();
 }
-$('#sidebar').onclick=()=>{if(!aside.hidden)side(false);else inspector(false)};
+$('#sidebar').onclick=e=>workspaceMotion(()=>{if(!aside.hidden){side(false);position()}else inspector(false)},!!e.detail);
 function showPane(id){const p=panes.find(p=>p.id===id);if(!p)return;if(id===focus)grid();else expand(p)}
 function scrollPlan(source,target){
  const a=source?.frame.contentDocument,b=target.frame.contentDocument;
@@ -598,7 +667,7 @@ function renderList(){
    go.title=p.label;
    go.setAttribute('aria-description','Открыть экран '+p.id+' на весь холст');
    if(scenarios.active)go.append(p.result);
-   go.onclick=()=>showPane(p.id);
+   go.onclick=e=>workspaceMotion(()=>showPane(p.id),!!e.detail);
    row.onmouseenter=()=>p.tile.classList.add('highlight');
    row.onmouseleave=()=>p.tile.classList.remove('highlight');
    settings.title='Настроить синхронизацию · '+p.width+' × '+p.height;
@@ -1239,11 +1308,11 @@ function mount(p,path){
  };
  button.onclick=e=>{if(e.detail<=1){select(e.shiftKey||e.ctrlKey||e.metaKey);button.focus({preventScroll:true})}};
  button.ondblclick=e=>{
-   if(!e.shiftKey&&!e.ctrlKey&&!e.metaKey)expand(p);
+   if(!e.shiftKey&&!e.ctrlKey&&!e.metaKey)workspaceMotion(()=>expand(p));
  };
  button.onkeydown=e=>{
    if(e.code==='Space'&&e.shiftKey){e.preventDefault();if(!e.repeat)select(true);return}
-   if(e.key==='Enter'){e.preventDefault();if(!e.repeat)expand(p);return}
+   if(e.key==='Enter'){e.preventDefault();if(!e.repeat){stopWorkspaceMotion();expand(p)}return}
    const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];
    if(step&&!focus&&!comparing){
      e.preventDefault();
@@ -1259,10 +1328,10 @@ function mount(p,path){
  frame.src=path;tile.append(frame);mountShield(p);canvas.append(tile);mountResize(p,button);
 }
 for(const p of panes)mount(p,config.path);
-$('#all').onclick=grid;
+$('#all').onclick=e=>workspaceMotion(grid,!!e.detail);
 $('#resetSize').onclick=()=>panes.find(p=>p.id===(focus||active))?.restoreSize();
-$('#issues').onclick=()=>inspector(aside.hidden||diagnostics.hidden);
-$('#close').onclick=()=>inspector(false);
+$('#issues').onclick=e=>workspaceMotion(()=>inspector(aside.hidden||diagnostics.hidden),!!e.detail);
+$('#close').onclick=e=>workspaceMotion(()=>inspector(false),!!e.detail);
 $('#reload').onclick=()=>{for(const p of panes)if(!p.tile.classList.contains('off')){
  scenarios.cancel(p);
  try{p.frame.contentWindow.location.reload()}catch{p.frame.src=config.path}

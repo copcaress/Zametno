@@ -337,3 +337,21 @@ article.selected:not(.picked):not(.highlight){outline:none}
  .mode-tools:has(#inspect[aria-pressed=true]) .mode-pill{transform:translateX(45px)}
 }
 @media(prefers-reduced-motion:reduce){.mode-pill{transition:none}}
+
+/* Logical visibility changes immediately; the departing rail is a visual-only
+   surface for 120 ms. Iframes never change their CSS viewport for this motion. */
+aside.ui-panel.panel-leaving[hidden]{display:flex!important;pointer-events:none;overflow:hidden}
+/* Native dialog close stays native (focus, returnValue and form semantics).
+   Deferred display/overlay only affect paint; the outgoing backdrop cannot eat clicks. */
+.ui-dialog:not([open]){pointer-events:none}
+.ui-dialog:not([open])::backdrop{pointer-events:none}
+@supports (transition-behavior: allow-discrete) {
+ .ui-dialog,.ui-dialog::backdrop{animation:none}
+ .ui-dialog{opacity:0;transform:translateY(5px) scale(.97);transition:opacity 115ms var(--ease-out),transform 115ms var(--ease-out),display 115ms allow-discrete,overlay 115ms allow-discrete}
+ .ui-dialog[open]{opacity:1;transform:none;animation:none;transition-duration:180ms}
+ .ui-dialog::backdrop{opacity:0;transition:opacity 115ms var(--ease-out),display 115ms allow-discrete,overlay 115ms allow-discrete}
+ .ui-dialog[open]::backdrop{opacity:1;transition-duration:180ms}
+ @starting-style{.ui-dialog[open]{opacity:0;transform:translateY(5px) scale(.97)}.ui-dialog[open]::backdrop{opacity:0}}
+ body.keyboard-motion .ui-dialog,body.keyboard-motion .ui-dialog::backdrop{transition:none!important;animation:none!important}
+ @media(prefers-reduced-motion:reduce){.ui-dialog,.ui-dialog::backdrop{transition:none!important;animation:none!important}}
+}
