@@ -12,6 +12,7 @@ import {parseArgs,promisify} from 'node:util';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {chromium,webkit} from 'playwright';
+import {verifyBundle,binaryName} from './bundle-integrity.mjs';
 
 const exec=promisify(execFile);
 const checkout=fileURLToPath(new URL('../',import.meta.url));
@@ -22,10 +23,13 @@ const hostBrowserPath=process.env.PLAYWRIGHT_BROWSERS_PATH;
 const chromiumExe=chromium.executablePath();
 const browserCache=path.resolve(chromiumExe.split(/[\\/]chromium-\d+[/\\]/)[0]);
 const browserPath=hostBrowserPath==='0'?browserCache:hostBrowserPath?path.resolve(hostBrowserPath):browserCache;
-const flags=parseArgs({options:{runtime:{type:'string',default:checkout},node:{type:'string',default:process.execPath},output:{type:'string'},'source-server':{type:'boolean',default:false}},strict:true});
-const runtime=path.resolve(flags.values.runtime), node=path.resolve(flags.values.node);
+const flags=parseArgs({options:{runtime:{type:'string',default:checkout},node:{type:'string',default:process.execPath},output:{type:'string'},bundle:{type:'string'},sha256:{type:'string'},'source-server':{type:'boolean',default:false}},strict:true});
+const bundle=flags.values.bundle?path.resolve(flags.values.bundle):null;
+assert.equal(Boolean(bundle),Boolean(flags.values.sha256),'--bundle and --sha256 must be supplied together');
+if(bundle&&(flags.values['source-server']||process.argv.some(a=>/^--(?:runtime|node)(?:=|$)/.test(a))))throw Error('Use --bundle/--sha256 alone for package lifecycle acceptance');
+const runtime=bundle?path.join(bundle,'app'):path.resolve(flags.values.runtime), node=bundle?path.join(bundle,binaryName):path.resolve(flags.values.node);
 const pkg=JSON.parse(await readFile(path.join(runtime,'package.json'),'utf8'));
-const report={schema:1,projectVersion:pkg.version,platform:platform(),arch:arch(),osRelease:release(),osVersion:osVersion(),hostNode:process.version,mode:flags.values['source-server']?'source-server':'portable-session',client:'MCP SDK stdio (not a desktop/AI client)',checks:[],engines:[{name:'chromium',status:'unverified'},{name:'webkit',status:'unverified'}]};
+const report={schema:1,projectVersion:pkg.version,platform:platform(),arch:arch(),osRelease:release(),osVersion:osVersion(),hostNode:process.version,mode:bundle?'portable-bundle':flags.values['source-server']?'source-server':'portable-session',client:'MCP SDK stdio (not a desktop/AI client)',checks:[],engines:[{name:'chromium',status:'unverified'},{name:'webkit',status:'unverified'}]};
 let sandbox, fixture, port, origin, child, started=false, env;
 const bounded=async(fn,ms=30000)=>{let timer;try{return await Promise.race([fn(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Acceptance deadline exceeded')),ms);timer.unref?.()})])}finally{clearTimeout(timer)}};
 async function check(name,fn){const t=Date.now();try{await fn();report.checks.push({name,status:'pass',ms:Date.now()-t})}catch(e){report.checks.push({name,status:'fail',ms:Date.now()-t,error:String(e?.message||e).replaceAll(sandbox||'__unset__','<fixture>').replaceAll(homedir(),'<home>').slice(0,800)});throw e}}
@@ -35,7 +39,22 @@ async function freePort(){const s=await listen((_,res)=>res.end('fixture'));cons
 const json=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(1500)});assert(r.ok,'HTTP '+r.status);return r.json()};
 async function poll(fn,description,timeout=30000){const end=Date.now()+timeout;let last;while(Date.now()<end){try{const value=await fn();if(value)return value}catch(e){last=e}await sleep(250)}throw Error(description+(last?': '+last.message:''))}
 async function run(args){const r=await exec(node,args,{cwd:runtime,env,timeout:60000,maxBuffer:1024*1024,windowsHide:true});return r.stdout.trim()}
-const session=async action=>JSON.parse(await run([path.join(runtime,'scripts/session.mjs'),action,...(action==='start'?['--no-open']:[]),'--json']));
+const windowsRoot=process.env.SystemRoot||'C:\\Windows';
+function restrictedWindowsEnvironment(){
+ const isolated=Object.fromEntries(Object.entries(env).filter(([k])=>!['path','node_options','node_path','zametno_node'].includes(k.toLowerCase())));
+ return {...isolated,PATH:path.join(windowsRoot,'System32')+';'+windowsRoot};
+}
+const session=async action=>{
+ if(bundle&&platform()==='win32'&&(action==='start'||action==='stop')){
+  // Execute the exact archive entry points, not a source launcher or host Node.
+  // CWD is the extracted package; all shell arguments are fixed literals.
+  const cmd=path.join(windowsRoot,'System32','cmd.exe');
+  const args=['/d','/s','/c',action+'.cmd',...(action==='start'?['--no-open']:[]),'--json'];
+  const r=await exec(cmd,args,{cwd:bundle,env:restrictedWindowsEnvironment(),timeout:60000,maxBuffer:1024*1024,windowsHide:true});
+  return JSON.parse(r.stdout.trim());
+ }
+ return JSON.parse(await run([path.join(runtime,'scripts/session.mjs'),action,...(action==='start'?['--no-open']:[]),'--json']));
+};
 async function start(){
  if(flags.values['source-server']){
    child=spawn(node,[path.join(runtime,'server.mjs')],{cwd:runtime,env,stdio:'ignore',windowsHide:true});
@@ -88,7 +107,17 @@ try{
  // Never inherit a scenario or test origin that could affect a real project.
  delete env.ZAMETNO_TEST_POLICIES;delete env.ZAMETNO_TEST_ORIGIN;delete env.ZAMETNO_MANAGED_TOKEN;
  fixture=await listen((req,res)=>{const a=req.url==='/a',b=req.url==='/b';if(!a&&!b){res.writeHead(404);res.end();return}res.setHeader('content-type','text/html; charset=utf-8');res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0} .target{height:48px} ${a?'@media(max-width:480px){.target{width:600px}}':'.target{max-width:100%}'}</style><main data-fixture="${a?'a':'b'}"><div class="target">Fixture ${a?'A':'B'}</div></main>`)});
- await check('runtime identity and standalone start',async()=>{report.runtimeNode=await run(['--version']);await start()});
+ if(bundle)await check('official package manifest and pinned runtime',async()=>{
+   const metadata=await verifyBundle(bundle,flags.values.sha256);
+   const pins=JSON.parse(await readFile(path.join(checkout,'scripts/node-runtime-pins.json'),'utf8'));
+   const pinned=pins.archives[platform()+'-'+arch()];
+   assert.equal(metadata.runtimeKind,'official');assert.equal(metadata.nodeVersion,pins.version);
+   assert.deepEqual(metadata.runtimeArchive,{...pinned,source:pins.source});
+   report.manifestSha256=flags.values.sha256;
+   report.runtimeArchive=metadata.runtimeArchive;
+   report.nativeEntryPoints=platform()==='win32'?['start.cmd','stop.cmd']:['bundled node','app/scripts/session.mjs'];
+ });
+ await check('runtime identity and standalone start',async()=>{report.runtimeNode=await run(['--version']);if(bundle)assert.equal(report.runtimeNode,'v'+JSON.parse(await readFile(path.join(bundle,'manifest.json'),'utf8')).nodeVersion);await start()});
  if(!flags.values['source-server'])await check('idempotent portable start and status',async()=>{const again=await session('start');assert.equal(again.state,'running');assert.equal(new URL(again.url).origin,origin);assert.equal(again.managed,true);const status=await session('status');assert.equal(status.state,'running');assert.equal(status.managed,true)});
  else report.checks.push({name:'portable session',status:'unverified',reason:'explicit --source-server baseline'});
  await check('real stdio MCP initialize, tools/list, reconnect',async()=>{let names;for(let i=0;i<2;i++)await withClient(async client=>{const listed=(await client.listTools()).tools.map(t=>t.name).sort();for(const key of ['open_live_workspace','get_live_state','inspect_viewport','take_live_selection','prepare_scenarios','run_scenario'])assert(listed.includes(key),`Missing ${key}`);if(names)assert.deepEqual(listed,names);names=listed});report.mcpToolCount=names.length});
@@ -100,6 +129,15 @@ try{
     browser=await engine.launch({headless:true,env});row.version=browser.version();
     const ctx=await browser.newContext({viewport:{width:1440,height:1000}});
     await withClient(async client=>{
+     // In package mode this browser is launched by the bundled MCP process
+     // itself, exercising its Playwright dependencies rather than just the
+     // acceptance harness's external browser.
+     if(bundle){
+      const inspected=await call(client,'inspect_viewport',{url:`http://127.0.0.1:${fixture.address().port}/a`,width:360,height:800,engine:row.name,selector:'.target'});
+      assert.equal(inspected.engine,row.name);assert.equal(inspected.viewport.width,360);
+      assert.equal(inspected.element.rect.width,600);assert(inspected.issues.some(f=>f.code==='overflow'));
+      row.packagedViewportInspection='pass';
+     }
      let a,b;
      try{
       a=await board(client,'a');const stateA=await ready(await ctx.newPage(),client,a,15,'a');assert(stateA.panes.some(p=>p.width<=480&&p.issues.some(f=>f.code==='overflow'&&f.evidence?.excess>0)),'Expected measured fixture overflow absent');
@@ -112,6 +150,7 @@ try{
  }
  await check('stop, restart, stop and port release',async()=>{await stop();await start();await stop()});
  if(!flags.values['source-server'])await check('foreign listener is not stopped or replaced',async()=>{const other=await listen((_,res)=>res.end('unrelated fixture'),port);try{const status=await session('status').catch(()=>null);if(status)assert.equal(status.managed,false);await session('start').then(()=>{throw Error('Foreign listener replaced or accepted')},()=>{});await session('stop').catch(()=>{});assert.equal(await (await fetch(origin,{signal:AbortSignal.timeout(1500)})).text(),'unrelated fixture')}finally{await closeServer(other)}});
+ if(bundle)await check('package remains unchanged after use',async()=>{await verifyBundle(bundle,flags.values.sha256)});
  report.status='pass';
 }catch(e){report.status='fail';process.exitCode=1;console.error(String(e?.message||e).replaceAll(sandbox||'__unset__','<fixture>').replaceAll(homedir(),'<home>').slice(0,800))}
 finally{
@@ -119,6 +158,6 @@ finally{
  await cleanup('stop owned server',async()=>{if(started||child&&child.exitCode===null&&child.signalCode===null)await stop()});
  await cleanup('close fixture server',()=>closeServer(fixture));
  await cleanup('remove isolated files',async()=>{if(sandbox&&!started)await rm(sandbox,{recursive:true,force:true,maxRetries:3,retryDelay:200})});
- report.limitations=['Synthetic fixture; no real user project or real agent client registration','Headless Playwright browser engines are not native Safari or physical-device checks','Remote GUI browser access not exercised'];
+ report.limitations=['Synthetic fixture; no real user project or real agent client registration','Headless Playwright browser engines are not native Safari or physical-device checks','Remote GUI browser access not exercised',...(bundle&&platform()==='win32'?['Windows portable archive only; not a native system installer or automatic client registration','Browser binaries are provisioned separately; no claim of offline headless browser setup']:[])];
  const result=JSON.stringify(report,null,2)+'\n';if(flags.values.output)await writeFile(path.resolve(flags.values.output),result);console.log(result.trim());
 }

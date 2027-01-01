@@ -84,7 +84,8 @@ test('portable wrapper starts a detached loopback server from a path with spaces
   const statePath=join(f.env.ZAMETNO_SESSION_DIR,first.instance,f.env.PORT,'session.json');
   const record=JSON.parse(await readFile(statePath,'utf8'));
   assert.match(record.token,/^[a-f0-9]{64}$/);
-  if(process.platform!=='win32')assert.equal((await stat(statePath)).mode&0o077,0);
+  if(process.platform==='win32'){const {assertWindowsPrivatePath}=await import('../scripts/windows-private-state.mjs');await assertWindowsPrivatePath(statePath)}
+ else assert.equal((await stat(statePath)).mode&0o077,0);
   assert.ok(!JSON.stringify(first).includes(record.token));
   const headers={authorization:'Bearer '+record.token};
   assert.equal((await fetch(f.url+'api/session-control',{method:'POST'})).status,403);

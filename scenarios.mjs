@@ -3,6 +3,7 @@ import {mkdir,open,rename,unlink} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {join} from 'node:path';
 import {userStateDir} from './scripts/state-paths.mjs';
+import {protectWindowsPrivateDirectory,assertWindowsPrivatePath} from './scripts/windows-private-state.mjs';
 import {z} from 'zod';
 import {localURL} from './live.mjs';
 
@@ -66,6 +67,7 @@ export function scenarioStore({project,origin},permissions){
        catch(e){if(e.code==='ENOENT')return null;throw e}
        const stat=await handle.stat();
        check(stat.isFile()&&stat.size<=limit);
+       await assertWindowsPrivatePath(file);
        const bytes=Buffer.alloc(limit+1);
        let n=0;
        while(n<=limit){
@@ -84,7 +86,9 @@ export function scenarioStore({project,origin},permissions){
      let handle;
      try{
        await mkdir(dir,{recursive:true,mode:0o700});
+       await protectWindowsPrivateDirectory(dir);
        handle=await open(temp,'wx',0o600);
+       await assertWindowsPrivatePath(temp);
        await handle.writeFile(JSON.stringify(data));
        await handle.close();
        await rename(temp,file);

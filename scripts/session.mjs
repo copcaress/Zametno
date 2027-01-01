@@ -10,6 +10,7 @@ import {parseArgs} from 'node:util';
 import {instance,version} from '../identity.mjs';
 import {userStateDir} from './state-paths.mjs';
 import {openBrowser} from './open-browser.mjs';
+import {protectWindowsPrivateDirectory,assertWindowsPrivatePaths,assertWindowsPrivatePath} from './windows-private-state.mjs';
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -34,6 +35,7 @@ async function readRecord(){
  try{
   privateFile(await lstat(directory),'directory');
   privateFile(await lstat(recordPath),'file');
+  await assertWindowsPrivatePaths([{path:directory,kind:'directory'},{path:recordPath,kind:'file'}]);
   f=await open(recordPath,constants.O_RDONLY|(constants.O_NOFOLLOW||0));
   const stat=await f.stat();
   privateFile(stat,'file');
@@ -49,19 +51,20 @@ async function createRecord(){
  if(existing)return existing;
  await mkdir(directory,{recursive:true,mode:0o700});
  privateFile(await lstat(directory),'directory');
+ await protectWindowsPrivateDirectory(directory);
  const record={schema:1,instance,port,token:randomBytes(32).toString('hex')};
  const temp=join(directory,'session-'+randomBytes(8).toString('hex')+'.tmp');
  const handle=await open(temp,'wx',0o600);
  try{
-  await handle.writeFile(JSON.stringify(record));
-  await handle.sync();
- }finally{await handle.close()}
- try{
+  try{
+   await assertWindowsPrivatePath(temp);
+   await handle.writeFile(JSON.stringify(record));
+   await handle.sync();
+  }finally{await handle.close()}
   // Atomic create-if-absent: interrupted writes are never visible as ownership
   // records, and concurrent launches use the same capability. No PID signals.
-  await link(temp,recordPath);
- }catch(e){if(e.code!=='EEXIST')throw e}
- finally{await unlink(temp).catch(()=>{})}
+  try{await link(temp,recordPath)}catch(e){if(e.code!=='EEXIST')throw e}
+ }finally{await unlink(temp).catch(()=>{})}
  const current=await readRecord();
  if(!current)throw Error('Session state disappeared; retry');
  return current;
@@ -114,6 +117,7 @@ async function spawnManaged(record){
  let child,spawnError;
  try{
   privateFile(await fd.stat(),'file');
+  await assertWindowsPrivatePath(logPath);
   child=spawn(process.execPath,[join(root,'server.mjs')],{
    cwd:root,env:{...process.env,ZAMETNO_MANAGED_TOKEN:record.token},detached:true,windowsHide:true,stdio:['ignore',fd.fd,fd.fd]
   });

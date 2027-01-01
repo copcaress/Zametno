@@ -54,6 +54,7 @@ export async function verifyBundle(dir,expected,{platform=process.platform,arch=
   for(const key of [METADATA,platform==='win32'?'node.exe':'node','app/package.json','app/package-lock.json','app/mcp.mjs','app/server.mjs','app/scripts/installer.mjs','app/plugin/.agents/plugins/marketplace.json'])if(!map.has(key))throw Error(`Missing bundle member: ${key}`);
   const meta=JSON.parse(await readFile(join(root,METADATA),'utf8'));
   if(meta.schema!==1||meta.name!=='zametno'||!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(meta.version)||!/^\d+\.\d+\.\d+$/.test(meta.nodeVersion)||!['official','development'].includes(meta.runtimeKind))throw Error('Invalid bundle metadata');
+  if(meta.runtimeKind==='official'&&platform==='win32'){for(const name of ['start.cmd','stop.cmd','WINDOWS-PORTABLE.txt','NODE-LICENSE.txt'])if(!map.has(name))throw Error('Missing Windows portable member: '+name)}
   if(meta.platform!==platform||meta.arch!==arch)throw Error(`Wrong architecture: bundle ${meta.platform}/${meta.arch}; host ${platform}/${arch}`);
   const pkg=JSON.parse(await readFile(join(root,'app/package.json'),'utf8'));
   const plugin=JSON.parse(await readFile(join(root,'app/plugin/plugins/zametno/.codex-plugin/plugin.json'),'utf8'));

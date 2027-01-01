@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {boardScenarios,createBoard,closeBoards} from '../boards.mjs';
 import {scenarioStore} from '../scenarios.mjs';
+import {assertWindowsPrivatePath} from '../scripts/windows-private-state.mjs';
 
 test('closed scenario contract, two projects on one origin, restart and corruption',async t=>{
  const old=process.env.XDG_STATE_HOME;
@@ -46,7 +47,8 @@ test('closed scenario contract, two projects on one origin, restart and corrupti
  const dir=join(state,'zametno','scenarios');
  const files=async()=>Promise.all((await readdir(dir)).sort().map(async d=>{
    const file=join(dir,d,'set.json');
-   assert.equal((await stat(file)).mode&0o777,0o600);
+   if(process.platform==='win32')await assertWindowsPrivatePath(file);
+   else assert.equal((await stat(file)).mode&0o777,0o600);
    return [file,await readFile(file,'utf8')];
  }));
  const before=await files();
