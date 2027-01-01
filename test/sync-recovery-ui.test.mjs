@@ -36,6 +36,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      const recovery=page.locator('.sync-recover').last();
      await recovery.waitFor({state:'visible'});
      assert.equal(await recovery.innerText(),'Восстановить синхронизацию');
+     assert.equal(await page.locator('#status').getAttribute('data-state'),'warning');
      assert.match(await page.locator('.row-main').last().innerText(),/Не удалось повторить действие/);
      for(let i=0;i<30&&boardState(b.id).panes[1].reason!=='Нет однозначной цели';i++)await page.waitForTimeout(100);
      assert.equal(boardState(b.id).panes[1].reason,'Нет однозначной цели');
@@ -90,9 +91,15 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      assert.match(await page.locator('#pageHint').innerText(),/Несохранённые изменения могут пропасть/);
      const twoLoads=()=>loads.filter(path=>path==='/two').length;
      assert.equal(twoLoads(),1);
-     // Browser location changes with consent dialog open invalidate the preview:
-     // the first click only refreshes. Query/hash routes are never used.
-     await page.evaluate(()=>frames[0].history.pushState({},'','/two?fixture=secret'));
+     // A changed, still-local destination needs a fresh explicit action.
+     await page.evaluate(()=>frames[0].history.pushState({},'','/three'));
+     await page.click('#alignPage');
+     assert(await page.locator('#paneSync').isVisible());
+     assert.match(await page.locator('#pageHint').innerText(),/Страница изменилась/);
+     assert.equal(loads.filter(path=>path==='/three').length,0);
+     assert.equal(await page.evaluate(()=>frames[1].location.pathname),'/one');
+     // Query/hash routes are never used, even after an already-open preview.
+     await page.evaluate(()=>frames[0].history.replaceState({},'','/two?fixture=secret'));
      await page.click('#alignPage');
      assert(await page.locator('#paneSync').isVisible());
      assert(await page.locator('#alignPage').isDisabled());

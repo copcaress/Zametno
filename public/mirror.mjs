@@ -424,7 +424,7 @@ export function followSubmission(p,panes,enabled,report){
      cancelMirror(other);
      other.frame.contentWindow.location.assign(dest.href);
      moved++;
-   }catch{other.reason='Не удалось перейти'}
+   }catch{other.reason='Не удалось перейти';other.syncState='skipped'}
  }
  report('navigation',p.id,moved);
 }

@@ -128,7 +128,7 @@ function status(){
  $('#status').title=details?.join('\n')||'Состояние экранов';
  const state=$('#status'),statusText='Готовы '+ready+' из '+panes.length+(sync&&detail?' · '+detail:'');
  if(state.textContent!==statusText)state.textContent=statusText;
- state.dataset.state=panes.some(p=>p.state==='error')?'error':ready===panes.length?'ready':'pending';
+ state.dataset.state=panes.some(p=>p.state==='error')?'error':sync&&problems?'warning':ready===panes.length?'ready':'pending';
  const scope=active?panes.filter(p=>p.id===active):visible();
  const issueCount=scope.reduce((n,p)=>n+p.issues.length,0);
  $('#issueCount').textContent=issueCount;
@@ -531,7 +531,10 @@ function openSyncSettings(target){
  openPage.onclick=e=>{
    if(!e.isTrusted||blocked())return refresh();
    const current=pagePlan(source(),target);
-   if(!current||!pagePreview||['source','from','to','href','targetHref'].some(k=>current[k]!==pagePreview[k])){refresh();return}
+   if(!current||!pagePreview||['source','from','to','href','targetHref'].some(k=>current[k]!==pagePreview[k])){
+     refresh();if(current)$('#pageHint').textContent='Страница изменилась. Проверьте выбранный экран и повторите. Несохранённые изменения могут пропасть.';
+     return;
+   }
    prepareMirrorRecovery(target,panes);
    target.recoveryNote='';target.recoveryPage={href:current.href};
    if(lastAction?.source===target.id||lastAction?.results?.some(r=>r.id===target.id))lastAction=null;
@@ -542,7 +545,7 @@ function openSyncSettings(target){
  // Only update a preview that was unavailable while screens were settling.
  // Never silently retarget an action that was already shown for approval.
  refreshSyncDialog=()=>{if(waitingForReadiness&&!unsettled())refresh()};
- dialog.onclose=()=>{refreshSyncDialog=null};
+ dialog.onclose=()=>{if(!dialog.open)refreshSyncDialog=null};
  refresh();dialog.showModal();
 }
 function renderList(){
