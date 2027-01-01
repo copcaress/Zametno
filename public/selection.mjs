@@ -1,3 +1,4 @@
+import {t,ltext,lattr,lvalue,forgetText,originalAttr} from './locale.mjs';
 import {verification,picture} from './verify.mjs';
 // Both previews and MCP images are drawn exclusively from reviewed rectangles.
 export function diagram(data,crop){
@@ -78,7 +79,7 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
  check.bind(valid,()=>{
   revoke();
   if(dialog.open)dialog.close();
-  $('#review').textContent='';$('#pictures').replaceChildren();
+  forgetText($('#review'));$('#review').textContent='';$('#pictures').replaceChildren();
   if(baseline)delete baseline.data.verification;
  },()=>baseline.data);
  function valid(){
@@ -90,15 +91,15 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
  }
  function revoke(){
   approved=false;
-  button.textContent='Передать элемент';button.title='Передать агенту только текущий элемент';button.setAttribute('aria-label',button.title);
+  ltext(button,'Передать элемент');lattr(button,'title','Передать агенту только текущий элемент');lattr(button,'aria-label',originalAttr(button,'title'));
  }
  function reset(){
-  $('#review').textContent='';$('#pictures').replaceChildren();
+  forgetText($('#review'));$('#review').textContent='';$('#pictures').replaceChildren();
   clearTimeout(timer);revoke();baseline=null;
  }
  function stale(){
   reset();approve.disabled=true;
-  $('#review').textContent='Выбор устарел, неоднозначен или экран недоступен. Закрепите элемент заново.';
+  ltext($('#review'),'Выбор устарел, неоднозначен или экран недоступен. Закрепите элемент заново.');
   $('#pictures').replaceChildren();
  }
  function pin(){
@@ -122,14 +123,14 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
    $('#pictures').replaceChildren();
    for(const crop of [false,true])$('#pictures').append(picture(data,crop,diagram));
    if(data.verification)$('#pictures').append(picture(data.verification.screenBefore,false,diagram));
-   $('#review').textContent=JSON.stringify(data,null,2);
+   forgetText($('#review'));$('#review').textContent=JSON.stringify(data,null,2);
    approve.disabled=false;
   }catch{stale()}
  };
  approve.onclick=e=>{
   if(!e.isTrusted||!valid()||$('#review').textContent!==JSON.stringify(baseline.data,null,2))return stale();
   approved=true;dialog.close();
-  button.textContent='Отозвать доступ';button.title='Отозвать доступ к текущему элементу';button.setAttribute('aria-label',button.title);
+  ltext(button,'Отозвать доступ');lattr(button,'title','Отозвать доступ к текущему элементу');lattr(button,'aria-label',originalAttr(button,'title'));
  };
  const defects=[],selectedDefects=new Set();
  const editor=$('#defectDialog'),basket=$('#basketDialog'),note=$('#defectNote');
@@ -142,20 +143,20 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
  const boardId=new URL('.',location.href).pathname.split('/').filter(Boolean).at(-1);
  prompt.onfocus=e=>e.target.select();
  function setBasketStatus(message='',error=false){
-  status.dataset.error=String(error);status.textContent=message;
+  status.dataset.error=String(error);ltext(status,message);
  }
  function resetCopy(){
-  copyGeneration++;clearTimeout(copyTimer);copyLabel.textContent=copyText;
+  copyGeneration++;clearTimeout(copyTimer);ltext(copyLabel,copyText);
  }
  function revokeGrant(message=''){
-  grant=null;clearTimeout(grantTimer);resetCopy();prompt.value='';$('#basketPrompt').hidden=true;
+  grant=null;clearTimeout(grantTimer);resetCopy();lvalue(prompt,'');$('#basketPrompt').hidden=true;
   if(message)setBasketStatus(message);
  }
  function grantActive(){return grant&&Date.now()<grant.expires&&grant.packets.size>0}
  function updatePrompt(){
-  if(!grantActive()){prompt.value='';return}
-  prompt.value='Разбери выбранные дефекты Zametno. Я разрешаю по одному чтению каждого указанного дефекта. Используй take_live_selection с точными параметрами ниже, не заменяй дефект текущим элементом. Если доступ истёк или ответ неясен, попроси разрешить передачу заново.\n'+
-   [...grant.packets].map(([defectId,{code}])=>JSON.stringify({id:boardId,defectId,code})).join('\n');
+  if(!grantActive()){lvalue(prompt,'');return}
+  const request=[...grant.packets].map(([defectId,{code}])=>JSON.stringify({id:boardId,defectId,code})).join('\n');
+  lvalue(prompt,'Разбери выбранные дефекты Zametno. Я разрешаю по одному чтению каждого указанного дефекта. Используй take_live_selection с точными параметрами ниже, не заменяй дефект текущим элементом. Если доступ истёк или ответ неясен, попроси разрешить передачу заново.\n'+request,'Review the selected Zametno defects. I allow one read per listed defect. Call take_live_selection with the exact parameters below; do not substitute the current element for a defect. If access expired or the response is unclear, ask me to allow sharing again.\n'+request);
  }
  function updateGrant(){
   const active=grantActive();
@@ -163,25 +164,25 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
   grantRevoke.hidden=!active;grantRevoke.disabled=submitting;
   copy.disabled=!active||submitting;copy.hidden=!active;
   $('#basketPrompt').hidden=!active;
-  $('#basketInstruction').textContent=active?'Вставьте запрос в чат агента. Доступ — 2 минуты.':'Одно чтение каждого дефекта · 2 минуты';
-  if(!active)prompt.value='';
+  ltext($('#basketInstruction'),active?'Вставьте запрос в чат агента. Доступ — 2 минуты.':'Одно чтение каждого дефекта · 2 минуты');
+  if(!active)lvalue(prompt,'');
  }
  function clearFeedback(){
-  clearTimeout(feedbackTimer);feedback.textContent='';
+  clearTimeout(feedbackTimer);ltext(feedback,'');
  }
  function confirmSaved(){
-  clearFeedback();feedback.textContent='Дефект сохранён';
+  clearFeedback();ltext(feedback,'Дефект сохранён');
   feedbackTimer=setTimeout(clearFeedback,2600);
  }
  function updateBadge(){
   const count=defects.filter(item=>item.status!=='sent').length;
   $('#defectCount').textContent=count;
   $('#basket').dataset.count=count;
-  $('#basket').setAttribute('aria-label','Дефекты · '+count);
+  lattr($('#basket'),'aria-label','Дефекты · '+count);
  }
  function rowButton(text,variant='ghost'){
   const b=document.createElement('button');b.type='button';b.className='ui-button';
-  b.dataset.variant=variant;b.dataset.size='sm';b.textContent=text;return b;
+  b.dataset.variant=variant;b.dataset.size='sm';ltext(b,text);return b;
  }
  function focusBasketAction(){
   if(!basket.open)return;
@@ -200,10 +201,10 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
    const label=document.createElement('label'),checkbox=document.createElement('input'),content=document.createElement('span');
    row.className='defect-row';row.dataset.defectId=item.packet.defectId;text.className='defect-row-text';meta.className='defect-row-meta';description.className='defect-row-description';
    const measured=item.packet.affected.some(a=>a.rules.length>0);
-   meta.textContent=item.packet.profile.width+' × '+item.packet.profile.height+' px'+(!measured?' · Добавлено вручную':'')+(item.status==='sent'?' · Передан':item.status==='unknown'?' · Передача не подтверждена':'');
+   ltext(meta,item.packet.profile.width+' × '+item.packet.profile.height+' px'+(!measured?' · Добавлено вручную':'')+(item.status==='sent'?' · Передан':item.status==='unknown'?' · Передача не подтверждена':''));
    description.textContent=item.packet.description;
    label.className='defect-select';checkbox.type='checkbox';checkbox.checked=selectedDefects.has(item.packet.defectId);
-   checkbox.disabled=!!active||submitting;checkbox.setAttribute('aria-label','Выбрать дефект '+(index+1));
+   checkbox.disabled=!!active||submitting;lattr(checkbox,'aria-label','Выбрать дефект '+(index+1));
    checkbox.onchange=e=>{
     if(!e.isTrusted||active||submitting)return;
     if(checkbox.checked)selectedDefects.add(item.packet.defectId);else selectedDefects.delete(item.packet.defectId);
@@ -211,7 +212,7 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
    };
    content.append(description,meta);label.append(checkbox,content);text.append(label);
    const detail=document.createElement('details'),summary=document.createElement('summary');
-   detail.className='board-details defect-packet';summary.textContent='Что получит агент';
+   detail.className='board-details defect-packet';ltext(summary,'Что получит агент');
    const pics=document.createElement('div');pics.className='defect-pictures';
    detail.ontoggle=()=>{
     if(!detail.open||pics.childElementCount)return;
@@ -219,12 +220,12 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
     if(item.packet.verification)pics.append(picture(item.packet.verification.screenBefore,false,diagram));
    };
    const pre=document.createElement('pre');pre.textContent=JSON.stringify(item.packet,null,2);detail.append(summary,pics,pre);text.append(detail);
-   const remove=rowButton('Удалить');remove.setAttribute('aria-label','Удалить дефект '+(index+1));
+   const remove=rowButton('Удалить');lattr(remove,'aria-label','Удалить дефект '+(index+1));
    remove.disabled=!!active||submitting;
    remove.onclick=e=>{
     if(!e.isTrusted||grantActive()||submitting)return;
     const confirm=document.createElement('div'),question=document.createElement('p'),actions=document.createElement('div');
-    confirm.className='defect-remove-confirm';question.textContent='Удалить этот дефект?';actions.className='defect-remove-actions';
+    confirm.className='defect-remove-confirm';ltext(question,'Удалить этот дефект?');actions.className='defect-remove-actions';
     const cancel=rowButton('Отмена','outline'),yes=rowButton('Удалить','destructive');
     cancel.onclick=()=>{row.replaceChildren(text,remove);remove.focus()};
     yes.onclick=e=>{
@@ -268,33 +269,33 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
    if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');
    await navigator.clipboard.writeText(prompt.value);
    if(generation!==copyGeneration||!basket.open||!grantActive())return;
-   copyLabel.textContent='Скопировано';
+   ltext(copyLabel,'Скопировано');
    setBasketStatus('Запрос скопирован. Отправьте его агенту.');
-   copyTimer=setTimeout(()=>{if(generation===copyGeneration)copyLabel.textContent=copyText},2400);
+   copyTimer=setTimeout(()=>{if(generation===copyGeneration)ltext(copyLabel,copyText)},2400);
   }catch{
    if(generation!==copyGeneration||!basket.open||!grantActive())return;
-   copyLabel.textContent=copyText;
+   ltext(copyLabel,copyText);
    setBasketStatus('Не удалось скопировать. Скопируйте запрос вручную.',true);prompt.focus();prompt.select();
   }
  };
  const inspector=$('#inspection'),save=$('#defectForm .primary'),draftStatus=$('#defectDraftStatus');
  const isEditing=()=>!editor.hidden;
- function warnEditing(){if(isEditing())draftStatus.textContent='Сохраните или отмените заметку перед сменой элемента.'}
+ function warnEditing(){if(isEditing())ltext(draftStatus,'Сохраните или отмените заметку перед сменой элемента.')}
  function staleDraft(){
   if(!isEditing())return;
   draft=null;save.disabled=true;$('#defectError').hidden=false;$('#defectConsent').hidden=true;
-  draftStatus.textContent='';
+  ltext(draftStatus,'');
  }
  function cancelDraft(){
   if(!isEditing())return false;
   editor.hidden=true;inspector.classList.remove('composing');queue.setAttribute('aria-expanded','false');
-  draft=draftGuard=draftOwner=null;draftBaseline=false;note.value='';note.setCustomValidity('');$('#defectPreview').textContent='';draftStatus.textContent='';
+  draft=draftGuard=draftOwner=null;draftBaseline=false;note.value='';note.setCustomValidity('');$('#defectPreview').textContent='';ltext(draftStatus,'');
   if(!queue.hidden)queue.focus();else $('#inspect').focus();
   return true;
  }
  function openComposer(e){
   if(!e.isTrusted||!current()||isEditing())return;
-  clearFeedback();draft=draftGuard=null;draftBaseline=false;draftOwner=current();note.value='';note.setCustomValidity('');draftStatus.textContent='';
+  clearFeedback();draft=draftGuard=null;draftBaseline=false;draftOwner=current();note.value='';note.setCustomValidity('');ltext(draftStatus,'');
   try{
    // A positional selector disambiguates repeated elements on the selected page.
    draftGuard=capture(draftOwner,[draftOwner.p],path,audit);
@@ -310,7 +311,7 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
  }
  queue.onclick=openComposer;
  $('#cancelDefect').onclick=e=>{if(e.isTrusted)cancelDraft()};
- note.oninput=()=>{note.setCustomValidity('');draftStatus.textContent=''};
+ note.oninput=()=>{note.setCustomValidity('');ltext(draftStatus,'')};
  // Keyboard shortcut accepts only a trusted physical event.
  editor.addEventListener('keydown',e=>{
   if(e.isTrusted&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&!e.repeat&&!e.isComposing&&!save.disabled){e.preventDefault();submitDraft()}
@@ -325,7 +326,7 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
    if(guard.signature!==draftGuard.signature||guard.nodes.some((n,i)=>n!==draftGuard.nodes[i]))throw Error();
   }catch{staleDraft();note.focus({preventScroll:true});return}
   const description=note.value.trim();
-  if(!description){note.setCustomValidity('Опишите, что нужно исправить.');note.reportValidity();note.focus();return}
+  if(!description){note.setCustomValidity(t('Опишите, что нужно исправить.'));note.reportValidity();note.focus();return}
   const defectId=token();defects.push({packet:{...draft,defectId,description},status:"saved"});if(!grantActive())selectedDefects.add(defectId);cancelDraft();renderBasket();confirmSaved();
  }
  return {pin,isEditing,warnEditing,staleDraft,cancelDraft,openComposer,async respond(nonce,request){

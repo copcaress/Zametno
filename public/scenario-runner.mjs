@@ -1,3 +1,4 @@
+import {ltext} from './locale.mjs';
 import {consent} from './scenario-consent.mjs';
 const labels={waiting:'Проверяем',verified:'Подтверждено',skipped:'Не проверено',error:'Не удалось проверить'};
 function visible(el){
@@ -38,13 +39,15 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
  function update(){
    if(!selected)return;
    const count=state=>panes.filter(p=>p.result?.dataset.state===state).length;
-   output.textContent=selected.name+' · проверено '+count('verified')+'/'+panes.length+
-     (count('waiting')?' · в процессе '+count('waiting'):'')+' · синхронизация приостановлена';
+   ltext(output,selected.name+' · проверено '+count('verified')+'/'+panes.length+
+     (count('waiting')?' · в процессе '+count('waiting'):'')+' · синхронизация приостановлена',
+     selected.name+' · verified '+count('verified')+'/'+panes.length+
+     (count('waiting')?' · in progress '+count('waiting'):'')+' · sync paused');
  }
  function show(p,state,message,reason=({waiting:'pending',verified:'observed'})[state]||'unavailable'){
    p.result.dataset.state=state;
    p.result.dataset.reason=reason;
-   p.result.textContent=labels[state]+' · '+message;
+   ltext(p.result,labels[state]+' · '+message);
    update();
  }
  function cancel(p){
@@ -147,19 +150,19 @@ export function scenarioMenu(config,panes,connect,stop,inspecting){
      cancel(p);
      if(item)start(p,item);
      else{
-       fresh(p);p.result.remove();p.result.textContent='';delete p.result.dataset.state;delete p.result.dataset.reason;
+       fresh(p);p.result.remove();ltext(p.result,'');delete p.result.dataset.state;delete p.result.dataset.reason;
      }
      if(item)p.row.querySelector('button').append(p.result);
    }
  }
  if(config.scenarios===null){
-   output.hidden=false;output.textContent='Сценарии недоступны. Проверьте настройки проекта и разрешения.';
+   output.hidden=false;ltext(output,'Сценарии недоступны. Проверьте настройки проекта и разрешения.');
  }
  menu.hidden=!items.length;
  for(const item of [null,...items]){
    const button=document.createElement('button');
    button.className='ui-button';button.dataset.variant='ghost';button.dataset.size='sm';
-   button.textContent=item?.name||'Ручной режим';
+   if(item)button.textContent=item.name;else ltext(button,'Ручной режим');
    button.value=item?.id||'';
    button.setAttribute('aria-pressed',String(!item));
    button.onclick=e=>{

@@ -11,7 +11,7 @@ import {profiles} from './public/profiles.mjs';
 import {agentAction} from './scenario-agent.mjs';
 export const scenarioAction=(id,args)=>agentAction(get(id),args);
 const boards=new Map();
-const assets={'scenario-consent.mjs':'text/javascript','scenario-runner.mjs':'text/javascript','zametno.png':'image/png','favicon.png':'image/png','devices.js':'text/javascript','board.html':'text/html','ui.css':'text/css','board.css':'text/css','board.mjs':'text/javascript',
+const assets={'locale.mjs':'text/javascript','scenario-consent.mjs':'text/javascript','scenario-runner.mjs':'text/javascript','zametno.png':'image/png','favicon.png':'image/png','devices.js':'text/javascript','board.html':'text/html','ui.css':'text/css','board.css':'text/css','board.mjs':'text/javascript',
   'verify.mjs':'text/javascript','selection.mjs':'text/javascript','profiles.mjs':'text/javascript','audit.mjs':'text/javascript','mirror.mjs':'text/javascript'};
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 function send(res,status,value,type='application/json'){
@@ -95,6 +95,24 @@ const digest=value=>createHash('sha256').update(value).digest('hex');
 function preferences(b,kind="ignored"){
  return join(userStateDir(),kind,digest(JSON.stringify([b.target.origin,b.project])));
 }
+// Each UI preference is a tiny independent, global per-user record. No
+// project details or consent capabilities enter this endpoint.
+const uiPreferenceDir=()=>join(userStateDir(),'ui-preferences');
+const validUIPreference=(key,value)=>key==='locale'?['ru','en'].includes(value):
+ key==='tourSeen'?typeof value==='boolean':false;
+async function uiPreferences(){
+ const read=async(key,fallback)=>{
+   try{const value=JSON.parse(await readFile(join(uiPreferenceDir(),key+'.json'),'utf8'));
+     return validUIPreference(key,value)?value:fallback;
+   }catch{return fallback}
+ };
+ return {locale:await read('locale','ru'),tourSeen:await read('tourSeen',false)};
+}
+async function setUIPreference(key,value){
+ const dir=uiPreferenceDir();await mkdir(dir,{recursive:true,mode:0o700});
+ const temp=join(dir,randomBytes(12).toString('hex'));
+ await writeFile(temp,JSON.stringify(value),{mode:0o600});await rename(temp,join(dir,key+'.json'));
+}
 function dimensions(items){
  const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
  if(!Array.isArray(items)||!valid(items.length,1,24)||
@@ -146,6 +164,17 @@ async function request(b,req,res){
      await rename(temp,join(dir,'screens.json'));
      return send(res,200,{ok:true});
    }
+   if(file==='ui-preferences'){
+     if(req.method!=='POST'||req.headers.origin!==b.origin||!req.headers['content-type']?.startsWith('application/json'))return send(res,403,{});
+     let body='';
+     for await(const part of req){body+=part;if(body.length>256)return send(res,413,{})}
+     let change;try{change=JSON.parse(body)}catch{return send(res,400,{})}
+     if(!change||typeof change!=='object'||Array.isArray(change)||Object.keys(change).length!==1)return send(res,400,{});
+     const [key,value]=Object.entries(change)[0];
+     if(!validUIPreference(key,value))return send(res,400,{});
+     await setUIPreference(key,value);
+     return send(res,200,{ok:true});
+   }
    if(file==='config'){
      const saved=await restored(b);
      let scenarios=[];
@@ -156,7 +185,7 @@ async function request(b,req,res){
        b.tab=randomBytes(16).toString('hex');
        scenarios=b.agent.set.scenarios;
      }
-     return send(res,200,{tab:b.tab,revision:b.agent?.revision,scenarios,origin:b.target.origin,ignored:await ignored(b),project:b.project,path:b.target.pathname+b.target.search+b.target.hash,panes:saved||b.panes,restored:!!saved});
+     return send(res,200,{tab:b.tab,revision:b.agent?.revision,scenarios,origin:b.target.origin,ignored:await ignored(b),project:b.project,path:b.target.pathname+b.target.search+b.target.hash,panes:saved||b.panes,restored:!!saved,uiPrefs:await uiPreferences()});
    }
    if(file==='selection'&&req.method==='POST'&&req.headers.origin===b.origin){
      let body='';

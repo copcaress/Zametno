@@ -394,3 +394,17 @@ body.keyboard-motion #catalog nav::before,body.keyboard-motion #catalog nav .ui-
 #zoom:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 @media(pointer:coarse){.board-footer{--zoom-control-height:44px}.zoom-stepper{gap:2px}#zoom{min-width:32px}#zoom::-webkit-slider-thumb{width:18px;height:18px;margin-top:-7px}#zoom::-moz-range-thumb{width:18px;height:18px}}
 @media(prefers-reduced-motion:reduce){#zoom::-webkit-slider-thumb{transition:none}#zoom::-moz-range-thumb{transition:none}}
+/* Product menu, anchored to the brand, never a separate settings screen. */
+.brand-menu{position:relative;flex:none;min-width:0}
+.brand-trigger{border:0;background:transparent;padding:4px 6px;border-radius:var(--radius-md);color:var(--foreground);cursor:pointer;height:36px}
+.brand-trigger:hover,.brand-trigger[aria-expanded=true]{background:var(--muted)}
+.brand-chevron{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--muted-foreground)}
+.brand-dropdown.ui-popover{position:absolute;inset:auto;top:calc(100% + 6px);left:0;min-width:192px;width:max-content;max-width:calc(100vw - 20px);padding:4px;z-index:100;transform-origin:top left;box-shadow:0 12px 32px rgb(0 0 0 / .24);display:flex;flex-direction:column;gap:2px;border-radius:var(--radius-lg)}
+.brand-menu-heading{font-size:11px;color:var(--muted-foreground);font-weight:550;padding:8px 10px 3px}
+.brand-dropdown [role=separator]{height:1px;background:var(--border);margin:3px 4px}
+.brand-dropdown button{border:0;border-radius:var(--radius-sm);background:none;color:var(--foreground);padding:8px 10px;display:flex;gap:12px;align-items:center;justify-content:space-between;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.brand-dropdown button:hover,.brand-dropdown button:focus-visible{background:var(--muted);outline-offset:-2px}
+.brand-dropdown button svg{width:16px;height:16px;stroke:var(--primary);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.brand-dropdown button[role=menuitemradio]:not([aria-checked=true]) svg{visibility:hidden}
+.brand-dropdown button[role=menuitem] svg{stroke:var(--muted-foreground)}
+@media(prefers-reduced-motion:no-preference){.brand-dropdown:not([hidden]):not([data-instant]){animation:brand-menu-in 140ms cubic-bezier(.23,1,.32,1)}@keyframes brand-menu-in{from{opacity:0;transform:scale(.97) translateY(-2px)}to{opacity:1;transform:none}}}

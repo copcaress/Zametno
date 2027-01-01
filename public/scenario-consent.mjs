@@ -1,3 +1,4 @@
+import {ltext} from './locale.mjs';
 const profiles=panes=>panes.map(({id,width,height})=>({id,width,height}));
 // Reason codes are independent of presentation and never derived from translated UI.
 const reasons=new Set(['observed','pending','timeout','missing','ambiguous','unsafe','changed','unavailable']);
@@ -7,15 +8,15 @@ export function consent(config,panes,choose,current,observed){
   cancel=document.createElement('button'),code=document.createElement('output');
  dialog.id='scenarioReview';dialog.className='ui-dialog';dialog.setAttribute('aria-labelledby','scenarioReviewTitle');
  const title=document.createElement('h2'),description=document.createElement('p'),actions=document.createElement('div');
- title.id='scenarioReviewTitle';title.className='ui-dialog-title';title.textContent='Запустить сценарий через агента?';
- description.className='ui-dialog-description';description.textContent='Сценарий обновит все экраны и приостановит синхронизацию. Агент получит право на один запуск.';
+ title.id='scenarioReviewTitle';title.className='ui-dialog-title';ltext(title,'Запустить сценарий через агента?');
+ description.className='ui-dialog-description';ltext(description,'Сценарий обновит все экраны и приостановит синхронизацию. Агент получит право на один запуск.');
  actions.className='ui-dialog-actions';approve.className='ui-button';cancel.className='ui-button';cancel.dataset.variant='outline';
  actions.append(approve,cancel);dialog.append(title,description,preview,code,actions);
  document.body.append(dialog);
- approve.textContent='Разрешить запуск';
- cancel.textContent='Отмена';
+ ltext(approve,'Разрешить запуск');
+ ltext(cancel,'Отмена');
  let grant,seen;
- const revoke=()=>{grant=null;code.textContent='';dialog.close()};
+ const revoke=()=>{grant=null;ltext(code,'');dialog.close()};
  dialog.oncancel=revoke;
  cancel.onclick=revoke;
  window.addEventListener('pagehide',revoke);
@@ -36,7 +37,7 @@ export function consent(config,panes,choose,current,observed){
    const key=crypto.randomUUID().replaceAll('-',''),expires=performance.now()+120000;
    grant={key,item,valid:()=>performance.now()<expires&&valid()};
    approve.hidden=true;
-   code.textContent='Вставьте код в чат агента в течение 2 минут: '+key;
+   ltext(code,'Вставьте код в чат агента в течение 2 минут: '+key);
 
    cancel.focus();
    setTimeout(()=>{if(grant?.key===key)revoke()},120000);

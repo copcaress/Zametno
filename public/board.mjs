@@ -1,3 +1,4 @@
+import {initLocale,locale,t,ltext,lattr,loption,originalAttr,clearAttr} from './locale.mjs';
 import {scenarioMenu} from './scenario-runner.mjs';
 import {sharing,path} from './selection.mjs';
 import {profiles,layout} from './profiles.mjs';
@@ -6,6 +7,7 @@ import {auditDocument} from './audit.mjs';
 import {attachMirror,followSubmission,stopMirror,cancelMirror,changeMembership,prepareMirrorRecovery} from './mirror.mjs';
 const $=s=>document.querySelector(s);
 const config=await (await fetch('config')).json();
+initLocale(config.uiPrefs?.locale);
 const panes=config.panes;
 let ignored=config.ignored;
 const hiddenFinding=f=>ignored.some(([code,selector])=>code===f.code&&selector===f.selector);
@@ -18,7 +20,7 @@ async function toggleFinding(button,code,selector,hide){
    rendered=undefined;
    for(const pane of panes)schedule(pane);
    findings();
- }catch{button.disabled=false;button.textContent='Не удалось сохранить. Повторить'}
+ }catch{button.disabled=false;ltext(button,'Не удалось сохранить. Повторить')}
 }
 let active=0,sync=false,focus=0,selected=null,lastAction=null,command=0,sending=false,dirty=false;
 const scenarios=scenarioMenu(config,panes,connect,()=>{
@@ -164,14 +166,14 @@ let saving=Promise.resolve(),saveVersion=0;
 function saveLayout(){
  const body=JSON.stringify(order.map(({id,width,height})=>({id,width,height})));
  const label=$('#saved'),version=++saveVersion;
- label.textContent='Сохраняем расположение…';label.dataset.state='pending';
+ ltext(label,'Сохраняем расположение…');label.dataset.state='pending';
  saving=saving.then(async()=>{
    const r=await fetch('layout',{method:'POST',body,keepalive:true});
    // Consume the response before queuing another write to release Chromium's keepalive quota.
    const ack=await r.json();
    if(!r.ok||ack.ok!==true)throw Error();
-   if(version===saveVersion){label.textContent='Расположение сохранено';label.dataset.state='saved';}
- }).catch(()=>{if(version===saveVersion){label.textContent='Не удалось сохранить расположение';label.dataset.state='error';}});
+   if(version===saveVersion){ltext(label,'Расположение сохранено');label.dataset.state='saved';}
+ }).catch(()=>{if(version===saveVersion){ltext(label,'Не удалось сохранить расположение');label.dataset.state='error';}});
 }
 // Keep protocol reasons stable. These descriptions belong only to the local UI.
 let refreshSyncDialog=null;
@@ -210,29 +212,29 @@ function status(){
    const pane=panes.find(p=>p.id===r.id);
    return (pane?pane.width+' × '+pane.height:'Экран '+r.id)+' · '+syncDescription(r.reason);
  });
- $('#status').title=details?.join('\n')||'Состояние экранов';
+ lattr($('#status'),'title',details?.join('\n')||'Состояние экранов');
  const state=$('#status'),statusText='Готовы '+ready+' из '+panes.length+(sync&&detail?' · '+detail:'');
- if(state.textContent!==statusText)state.textContent=statusText;
+ ltext(state,statusText);
  state.dataset.state=panes.some(p=>p.state==='error')?'error':sync&&problems?'warning':ready===panes.length?'ready':'pending';
  const scope=active?panes.filter(p=>p.id===active):visible();
  const issueCount=scope.reduce((n,p)=>n+p.issues.length,0);
  $('#issueCount').textContent=issueCount;
  $('#issues').dataset.count=issueCount;
- $('#issues').setAttribute('aria-label','Замечания вёрстки · '+issueCount);
- $('#issues').dataset.tip=active&&scope.length?'Экран '+scope[0].width+' × '+scope[0].height:'Видимые экраны';
+ lattr($('#issues'),'aria-label','Замечания вёрстки · '+issueCount);
+ lattr($('#issues'),'data-tip',active&&scope.length?'Экран '+scope[0].width+' × '+scope[0].height:'Видимые экраны');
  for(const p of panes){
    p.tile?.classList.toggle('skipped',syncProblem(p));
    p.row?.classList.toggle('skipped',syncProblem(p));
    if(p.row){
      const label=p.row.querySelector('.row-main span:last-of-type'),text=paneLabel(p);
-     if(label.textContent!==text)label.textContent=text;
-     p.row.title=syncProblem(p)?syncDescription(p.reason):text;
+     ltext(label,text);
+     lattr(p.row,'title',syncProblem(p)?syncDescription(p.reason):text);
      const recover=p.row.querySelector('.sync-recover');
      const actionable=p.excluded||(sync&&syncProblem(p));
      recover.hidden=!actionable;
      const action=p.excluded?'Вернуть в синхронизацию':'Восстановить синхронизацию';
-     if(recover.textContent!==action)recover.textContent=action;
-     recover.setAttribute('aria-label',action+' · '+p.width+' × '+p.height);
+     ltext(recover,action);
+     lattr(recover,'aria-label',action+' · '+p.width+' × '+p.height);
    }
  }
  if($('#paneSync').open)refreshSyncDialog?.();
@@ -265,7 +267,7 @@ function position(){
    p.tile.classList.toggle('off',!list.includes(p));
    p.handle.hidden=p.tile.inert=!list.includes(p);
    p.tile.classList.toggle('picked',picked.has(p)||(!focus&&!comparing&&active===p.id));
-   p.title.setAttribute('aria-description','Экран '+p.id+'; Shift — мультивыбор, Enter — на весь холст');
+   lattr(p.title,'aria-description','Экран '+p.id+'; Shift — мультивыбор, Enter — на весь холст');
    p.title.setAttribute('aria-pressed',String(picked.has(p)||(!focus&&!comparing&&active===p.id)));
    p.tile.classList.toggle('selected',focus===p.id);
    p.row?.classList.toggle('current',active===p.id||picked.has(p));
@@ -277,17 +279,17 @@ function position(){
  zoomControl.style.setProperty('--zoom-fill',((zoomPercent-Number(zoomControl.min))/(Number(zoomControl.max)-Number(zoomControl.min))*100)+'%');
  $('output[for=zoom]').textContent=zoomPercent+'%';
  $('#all').hidden=!(focus||comparing||picked.size||active||selected);
- $('#all span').textContent=focus||comparing?'Все экраны':'Снять выделение';
- $('#all').dataset.tip=focus||comparing?'Вернуться на холст (Esc)':'Снять выделение (Esc)';
+ ltext($('#all span'),focus||comparing?'Все экраны':'Снять выделение');
+ lattr($('#all'),'data-tip',focus||comparing?'Вернуться на холст (Esc)':'Снять выделение (Esc)');
  $('#compare').hidden=!!focus||comparing||!picked.size;
  $('#compare').disabled=picked.size!==2;
- $('#compare').textContent='Сравнить · '+picked.size;
- $('#compare').dataset.tip='Выберите два экрана с Shift';
+ ltext($('#compare'),'Сравнить · '+picked.size);
+ lattr($('#compare'),'data-tip','Выберите два экрана с Shift');
  const target=panes.find(p=>p.id===(focus||active));
  $('#resetSize').hidden=!target||target.width===target.originalWidth;
  if(target){
-   $('#resetSize').textContent='Вернуть '+target.originalWidth+' × '+target.height;
-   $('#resetSize').dataset.tip='Вернуть исходный размер экрана';
+   ltext($('#resetSize'),'Вернуть '+target.originalWidth+' × '+target.height);
+   lattr($('#resetSize'),'data-tip','Вернуть исходный размер экрана');
  }
 }
 let offsetX=0,offsetY=0;
@@ -306,7 +308,7 @@ function activate(id){
    mark(p);
  }
  $('#all').hidden=!(focus||comparing||picked.size||active||selected);
- $('#all span').textContent=focus||comparing?'Все экраны':'Снять выделение';
+ ltext($('#all span'),focus||comparing?'Все экраны':'Снять выделение');
  diagnostics.scrollTop=0;status();findings();publish();
 }
 function clearSelection(){
@@ -438,7 +440,7 @@ function escapeBoard(e){
 function shortcuts(doc,signal){
  const embedded=doc!==document;
  doc.addEventListener('keydown',e=>{
-   if(e.target.closest?.('#scenarios'))return;
+   if(e.target.closest?.('#scenarios,#brandMenu'))return;
    if(e.isTrusted&&e.key==='Escape'&&!embedded&&escapeBoard(e)){
      e.preventDefault();e.stopImmediatePropagation();return;
    }
@@ -538,7 +540,7 @@ function side(open){
  if(toggle.parentElement!==slot){slot.append(toggle);if(focused)toggle.focus({preventScroll:true})}
  if(!open)$('#issues').setAttribute('aria-pressed','false');
  toggle.setAttribute('aria-pressed',String(open));toggle.setAttribute('aria-expanded',String(open));
- toggle.dataset.tip=open?'Скрыть список экранов':'Показать список экранов';
+ lattr(toggle,'data-tip',open?'Скрыть список экранов':'Показать список экранов');
 }
 function inspector(open){
  diagnostics.hidden=!open;catalog.hidden=open;side(true);
@@ -589,11 +591,11 @@ function openSyncSettings(target){
  const dialog=$('#paneSync'),select=$('#alignSource'),membership=$('#membership'),apply=$('#alignApply'),openPage=$('#alignPage');
  const sources=panes.filter(p=>p!==target&&!p.excluded);
  const preferred=sources.find(p=>p.id===target.recoverySource)||sources.find(p=>p.id===lastAction?.source)||sources.find(p=>p.id===active);
- $('#syncTitle').textContent=syncProblem(target)?'Восстановить синхронизацию':'Синхронизация экрана';
- $('#syncTarget').textContent=target.width+' × '+target.height+' · '+paneLabel(target);
+ ltext($('#syncTitle'),syncProblem(target)?'Восстановить синхронизацию':'Синхронизация экрана');
+ ltext($('#syncTarget'),target.width+' × '+target.height+' · '+paneLabel(target));
  $('#syncReason').hidden=!syncProblem(target);
- $('#syncReason').textContent=syncDescription(target.reason)+'.';
- select.replaceChildren(new Option('Выберите экран',''),...sources.map(p=>new Option(p.width+' × '+p.height+' · экран '+p.id,p.id)));
+ ltext($('#syncReason'),syncDescription(target.reason)+'.');
+ select.replaceChildren(loption('Выберите экран',''),...sources.map(p=>loption(p.width+' × '+p.height+' · экран '+p.id,p.id)));
  if(preferred)select.value=preferred.id;
  let preview,pagePreview;
  const source=()=>sources.find(p=>p.id===Number(select.value)&&panes.includes(p)&&!p.excluded);
@@ -603,7 +605,7 @@ function openSyncSettings(target){
  const blocked=()=>scenarios.active||!sync||target.excluded||unsettled();
  let waitingForReadiness=false;
  function refresh(){
-   membership.textContent=target.excluded?'Вернуть в синхронизацию':'Проверять этот экран вручную';
+   ltext(membership,target.excluded?'Вернуть в синхронизацию':'Проверять этот экран вручную');
    membership.disabled=!!scenarios.active;
    const current=source();
    const reason=blocked();
@@ -612,17 +614,17 @@ function openSyncSettings(target){
    pagePreview=pagePlan(current,target);
    apply.disabled=reason||!preview?.length;
    openPage.disabled=reason||!pagePreview;
-   $('#alignPreview').textContent=!current?'Выберите экран для сравнения.':
+   ltext($('#alignPreview'),!current?'Выберите экран для сравнения.':
      !sync?'Сначала включите синхронизацию в панели инструментов.':
      scenarios.active?'Дождитесь окончания сценария.':
      target.excluded?'Верните этот экран в синхронизацию, чтобы выровнять его.':
      syncBusy(target)||syncBusy(current)?'Дождитесь завершения текущего действия.':
      !ready(current)||!ready(target)?'Дождитесь загрузки обоих экранов.':
      preview===null?'Экраны должны быть на одной доступной странице.':
-     preview.map(step=>step.label).join(' · ')||'Прокрутка уже совпадает.';
-   $('#pageHint').textContent=pagePreview?'Откроется страница выбранного экрана. Несохранённые изменения могут пропасть.':
+     preview.map(step=>step.label).join(' · ')||'Прокрутка уже совпадает.');
+   ltext($('#pageHint'),pagePreview?'Откроется страница выбранного экрана. Несохранённые изменения могут пропасть.':
      !current?'Сначала выберите экран.':preview!==null?'Оба экрана уже на одной странице.':
-     'Эта страница недоступна для безопасного перехода. Откройте её вручную.';
+     'Эта страница недоступна для безопасного перехода. Откройте её вручную.');
  }
  membership.onclick=e=>{
    if(!e.isTrusted||scenarios.active||!panes.includes(target))return;
@@ -645,7 +647,7 @@ function openSyncSettings(target){
    if(!e.isTrusted||blocked())return refresh();
    const current=pagePlan(source(),target);
    if(!current||!pagePreview||['source','from','to','href','targetHref'].some(k=>current[k]!==pagePreview[k])){
-     refresh();if(current)$('#pageHint').textContent='Страница изменилась. Проверьте выбранный экран и повторите. Несохранённые изменения могут пропасть.';
+     refresh();if(current)ltext($('#pageHint'),'Страница изменилась. Проверьте выбранный экран и повторите. Несохранённые изменения могут пропасть.');
      return;
    }
    prepareMirrorRecovery(target,panes);
@@ -665,7 +667,7 @@ function renderList(){
  const list=visible();
  $('#total').textContent=list.length===panes.length?list.length:list.length+' / '+panes.length;
  $('#add').disabled=panes.length>=24;
- $('#add').title=$('#add').disabled?'До 24 экранов. Уберите один, чтобы добавить новый':'Добавить экран';
+ lattr($('#add'),'title',$('#add').disabled?'До 24 экранов. Уберите один, чтобы добавить новый':'Добавить экран');
  for(const b of document.querySelectorAll('nav button')){
    b.setAttribute('aria-pressed',String(mode===b.dataset.mode));
    b.disabled=b.dataset.mode!=='all'&&!panes.some(p=>type(p)===b.dataset.mode);
@@ -684,23 +686,23 @@ function renderList(){
    recover.type='button';recover.hidden=true;recover.onclick=()=>openSyncSettings(p);
    p.label=device?.label||({phone:'Телефон',tablet:'Планшет',web:'Веб'})[type(p)];
    go.querySelector('span').textContent=p.width+' × '+p.height;
-   go.querySelector('span:last-of-type').textContent=p.label;
-   go.title=p.label;
-   go.setAttribute('aria-description','Открыть экран '+p.id+' на весь холст');
+   ltext(go.querySelector('span:last-of-type'),p.label);
+   lattr(go,'title',p.label);
+   lattr(go,'aria-description','Открыть экран '+p.id+' на весь холст');
    if(scenarios.active)go.append(p.result);
    go.onclick=e=>workspaceMotion(()=>showPane(p.id),!!e.detail);
    row.onmouseenter=()=>p.tile.classList.add('highlight');
    row.onmouseleave=()=>p.tile.classList.remove('highlight');
-   settings.title='Настроить синхронизацию · '+p.width+' × '+p.height;
-   settings.setAttribute('aria-label',settings.title);
+   lattr(settings,'title','Настроить синхронизацию · '+p.width+' × '+p.height);
+   lattr(settings,'aria-label',originalAttr(settings,'title'));
    settings.onclick=()=>openSyncSettings(p);
-   remove.setAttribute('aria-label','Убрать '+p.width+' × '+p.height);
+   lattr(remove,'aria-label','Убрать '+p.width+' × '+p.height);
    for(const direction of [-1,1]){
      const arrow=document.createElement('button'),other=list[index+direction];
      arrow.className='ui-button row-action order';arrow.dataset.variant='ghost';arrow.dataset.size='icon-sm';
      arrow.innerHTML=direction<0?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg>';
-     arrow.title='Переместить экран '+p.id+(direction<0?' выше':' ниже');
-     arrow.setAttribute('aria-label',arrow.title);
+     lattr(arrow,'title','Переместить экран '+p.id+(direction<0?' выше':' ниже'));
+     lattr(arrow,'aria-label',originalAttr(arrow,'title'));
      arrow.disabled=!other;
      arrow.onclick=()=>{
        const a=order.indexOf(p),b=order.indexOf(other);
@@ -720,7 +722,7 @@ function renderList(){
    };
    row.append(recover);
    if(groupRows&&(index===0||type(p)!==type(list[index-1]))){
-     const heading=document.createElement('div');heading.className='device-group-label';heading.textContent={phone:'Телефоны',tablet:'Планшеты',web:'Веб'}[type(p)];
+     const heading=document.createElement('div');heading.className='device-group-label';ltext(heading,{phone:'Телефоны',tablet:'Планшеты',web:'Веб'}[type(p)]);
      return [heading,row];
    }
    return [row];
@@ -733,7 +735,7 @@ const extraSizes=[[800,1280],[810,1080],[820,1180],[1536,864],[1280,720],[2560,1
 const presets=[...baseline,...profiles().filter(p=>p.width>=600),...extraSizes.map(([width,height])=>({width,height}))];
 for(const category of groups){
  const group=document.createElement('optgroup');
- group.label={phone:'Телефоны',tablet:'Планшеты',web:'Веб'}[category];
+ lattr(group,'label',{phone:'Телефоны',tablet:'Планшеты',web:'Веб'}[category]);
  for(const d of presets.filter(p=>type(p)===category)){
    const size=d.width+' × '+d.height;
    group.append(new Option(d.label?size+' · '+d.label:size,d.width+'x'+d.height));
@@ -846,12 +848,12 @@ function findings(){
  if(summary.dataset.content!==summaryKey){
    summary.dataset.content=summaryKey;summary.dataset.complete=String(complete);summary.dataset.count=String(count);
    summary.replaceChildren(...parts.map(([kind,value])=>{
-     const node=document.createElement(kind==='summary-count'?'strong':'span');node.className=kind;node.textContent=value;return node;
+     const node=document.createElement(kind==='summary-count'?'strong':'span');node.className=kind;ltext(node,value);return node;
    }));
  }
  function disclosure(parent,label,key){
    const details=document.createElement('details'),title=document.createElement('summary');
-   details.dataset.disclosure=key;title.dataset.focusKey=key;const words=document.createElement('span');words.textContent=label;title.append(words);
+   details.dataset.disclosure=key;title.dataset.focusKey=key;const words=document.createElement('span');ltext(words,label);title.append(words);
    details.open=collapsedState.get(key)||false;details.append(title);parent.append(details);
    return details;
  }
@@ -863,10 +865,10 @@ function findings(){
    block.dataset.pane=p.id;
    head.className='finding-group-header';heading.textContent=p.width+' × '+p.height;
    head.append(heading);
-   if(p.issues.length>1&&p!==current){const amount=document.createElement('span');amount.className='ui-badge';amount.dataset.variant='outline';amount.textContent=String(p.issues.length);amount.setAttribute('aria-label',issueLabel(p.issues.length));head.append(amount)}
+   if(p.issues.length>1&&p!==current){const amount=document.createElement('span');amount.className='ui-badge';amount.dataset.variant='outline';amount.textContent=String(p.issues.length);lattr(amount,'aria-label',issueLabel(p.issues.length));head.append(amount)}
    const isClean=p.state==='ready'&&!p.issues.length&&!p.limited;
    if(compact)block.classList.add('finding-status');
-   note.className='finding-group-note';note.textContent=p.label+(p.issues.length?(p.limited?' · проверено не всё':''):compact&&isClean?'':' · '+stateLabel(p));
+   note.className='finding-group-note';ltext(note,p.label+(p.issues.length?(p.limited?' · проверено не всё':''):compact&&isClean?'':' · '+stateLabel(p)));
    block.append(head,note);parent.append(block);
    const byType=new Map();
    for(const f of p.issues){if(!byType.has(f.code))byType.set(f.code,[]);byType.get(f.code).push(f)}
@@ -878,30 +880,29 @@ function findings(){
      const btn=document.createElement('button'),title=document.createElement('span'),fact=document.createElement('span');
      btn.className='ui-button finding-row';btn.dataset.variant='outline';btn.dataset.code=f.code;btn.dataset.selector=f.selector;
      btn.dataset.focusKey='finding:'+f.id;btn.dataset.verdict=f.verdict;
-     title.className='finding-name';title.textContent=issueName(f.code);
-     fact.className='finding-fact';fact.textContent=findingFact(f);
-     if(p.issues.some(other=>other!==f&&other.code===f.code&&findingFact(other)===findingFact(f)))fact.textContent+=' · x '+f.box.x+', y '+f.box.y;
+     title.className='finding-name';ltext(title,issueName(f.code));
+     fact.className='finding-fact';ltext(fact,findingFact(f)+(p.issues.some(other=>other!==f&&other.code===f.code&&findingFact(other)===findingFact(f))?' · x '+f.box.x+', y '+f.box.y:''));
      btn.append(title,fact);
      btn.setAttribute('aria-pressed',String(selected===f.id));btn.onclick=()=>{const latest=p.issues.find(i=>i.id===f.id);if(latest)choose(p,latest)};
      section.append(btn);
      if(selected===f.id){
        const expanded=document.createElement('div'),hint=document.createElement('p'),ignore=document.createElement('button');
-       expanded.className='finding-selected';hint.textContent=f.verdict==='measured'?'Подтверждено измерением.':'Возможно, это часть дизайна. Проверьте вручную.';
+       expanded.className='finding-selected';ltext(hint,f.verdict==='measured'?'Подтверждено измерением.':'Возможно, это часть дизайна. Проверьте вручную.');
        expanded.append(hint);
        const create=document.createElement('button'),feedback=document.createElement('p');
        create.className='ui-button primary finding-action finding-create';create.dataset.focusKey='create:'+f.id;
-       create.textContent='Добавить дефект';feedback.className='finding-feedback';feedback.setAttribute('role','status');
-       if(findingActionMessage?.id===f.id)feedback.textContent=findingActionMessage.text;
+       ltext(create,'Добавить дефект');feedback.className='finding-feedback';feedback.setAttribute('role','status');
+       if(findingActionMessage?.id===f.id)ltext(feedback,findingActionMessage.text);
        create.onclick=e=>addFindingDefect(e,p,f,feedback);
        expanded.append(create,feedback);
        const details=disclosure(expanded,'Технические данные','tech:'+f.id),pre=document.createElement('pre');
-       pre.textContent=[
+       ltext(pre,[
          'Правило: '+f.code+' · '+f.verdict, 'ID: '+f.id,'Селектор: '+f.selector,
          f.message, 'Границы (x, y, ширина, высота): '+Object.values(f.box).join(', ')+' CSS px',
          measurements(f),f.url+' · '+f.profile.width+' × '+f.profile.height+' · прокрутка '+f.scroll.join(', '),
          'Выберите '+f.selector+'. '+f.step
-       ].join('\n');details.append(pre);
-       ignore.className='ui-button finding-action';ignore.dataset.variant='ghost';ignore.dataset.focusKey='hide:'+f.id;ignore.textContent='Скрыть в этом проекте';
+       ].join('\n'));details.append(pre);
+       ignore.className='ui-button finding-action';ignore.dataset.variant='ghost';ignore.dataset.focusKey='hide:'+f.id;ltext(ignore,'Скрыть в этом проекте');
        ignore.onclick=()=>toggleFinding(ignore,f.code,f.selector,true);
        expanded.append(ignore);section.append(expanded);
      }
@@ -912,7 +913,7 @@ function findings(){
    group(current,list);
    if(!focus){
      const clear=document.createElement('button');
-     clear.className='ui-button finding-action';clear.dataset.variant='ghost';clear.dataset.focusKey='clear';clear.textContent='Снять выбор';clear.onclick=()=>clearSelection();
+     clear.className='ui-button finding-action';clear.dataset.variant='ghost';clear.dataset.focusKey='clear';ltext(clear,'Снять выбор');clear.onclick=()=>clearSelection();
      list.firstChild.append(clear);
    }
  }
@@ -925,7 +926,7 @@ function findings(){
  }else if(!current){
    if(!complete){
      const empty=document.createElement('p');empty.className='finding-empty';
-     empty.textContent=pending?'Проверяем экраны…':partial||unavailable?'Замечаний в проверенной части нет.':'На проверенных экранах замечаний вёрстки нет.';
+     ltext(empty,pending?'Проверяем экраны…':partial||unavailable?'Замечаний в проверенной части нет.':'На проверенных экранах замечаний вёрстки нет.');
      list.append(empty);
    }
  }
@@ -939,7 +940,7 @@ function findings(){
    for(const [code,selector] of ignored){
      const restore=document.createElement('button');
      restore.className='ui-button finding-action finding-restore';restore.dataset.variant='outline';
-     restore.dataset.focusKey='restore:'+code+':'+selector;restore.textContent='Вернуть · '+code+' · '+selector;
+     restore.dataset.focusKey='restore:'+code+':'+selector;ltext(restore,'Вернуть · '+code+' · '+selector);
      restore.onclick=()=>toggleFinding(restore,code,selector,false);section.append(restore);
    }
  }
@@ -970,7 +971,7 @@ function publish(){
    try{
      const r=await fetch('state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({panes:snapshot,selected,sync,lastAction,dpr:devicePixelRatio})});
      if(!r.ok)throw Error();
-   }catch{$('#status').textContent='Связь с Zametno потеряна';$('#status').dataset.state='error'}
+   }catch{ltext($('#status'),'Связь с Zametno потеряна');$('#status').dataset.state='error'}
    sending=false;if(dirty)publish();
  },180);
 }
@@ -1088,7 +1089,7 @@ function outline(p,el,kind){
 function showProbeContext(context){
  const actions=$('#probeActions'),pill=$('#probePinned'),meta=$('#probeContext'),help=$('#probeHelp'),details=$('#probeDetails');
  if(!context){
-   $('#probeTitle').textContent='Выберите элемент';actions.hidden=pill.hidden=meta.hidden=true;help.hidden=false;details.open=false;
+   ltext($('#probeTitle'),'Выберите элемент');actions.hidden=pill.hidden=meta.hidden=true;help.hidden=false;details.open=false;
    return;
  }
  const {el,p,r}=context;
@@ -1097,8 +1098,8 @@ function showProbeContext(context){
  const title=name+(name==='Элемент'?' · '+el.localName:'');
  const size=value=>Number(value.toFixed(1));
  const text='Экран '+p.width+' × '+p.height+' · Элемент '+size(r.width)+' × '+size(r.height)+' px';
- if($('#probeTitle').textContent!==title)$('#probeTitle').textContent=title;
- if(meta.textContent!==text)meta.textContent=text;
+ ltext($('#probeTitle'),title);
+ ltext(meta,text);
  meta.hidden=false;actions.hidden=pill.hidden=!pinned;help.hidden=pinned;
  if(!pinned)details.open=false;
 }
@@ -1111,7 +1112,7 @@ function refreshProbe(){
    if(!probe?.el.isConnected||!panes.includes(probe.p)||probe.p.frame.contentDocument!==probe.el.ownerDocument){
      probe=null;pinned=false;$('#queue').hidden=$('#share').hidden=true;transfer.pin();
      if(transfer.isEditing()){transfer.staleDraft();readout.classList.add("pinned")}else readout.classList.remove("pinned");
-     $('#probeText').textContent='Наведите на элемент и нажмите на него. Esc — выход';showProbeContext(null);
+     ltext($('#probeText'),'Наведите на элемент и нажмите на него. Esc — выход');showProbeContext(null);
      return;
    }
    const {el,p}=probe,r=el.getBoundingClientRect(),s=p.frame.contentWindow.getComputedStyle(el);
@@ -1144,14 +1145,14 @@ function refreshProbe(){
    }
    readout.classList.toggle('pinned',pinned);showProbeContext({el,p,r});
    const details=lines.join('\n');
-   if($('#probeText').textContent!==details)$('#probeText').textContent=details;
+   ltext($('#probeText'),details);
    const bounds=p.frame.getBoundingClientRect();
    readout.classList.toggle('above',bounds.y+(r.y+r.height/2)*bounds.height/p.height>innerHeight/2);
  });
 }
 function addFindingDefect(e,p,f,feedback){
  if(!e.isTrusted)return;
- const fail=text=>{findingActionMessage={id:f.id,text};feedback.textContent=text};
+ const fail=text=>{findingActionMessage={id:f.id,text};ltext(feedback,text)};
  if(transfer.isEditing()){transfer.warnEditing();fail('Сохраните или отмените описание дефекта.');return}
  const expected=findingTargets.get(f);
  const currentFinding=p.issues.find(i=>i.id===f.id);
@@ -1170,7 +1171,7 @@ function addFindingDefect(e,p,f,feedback){
  }
  // Real diagnostics button event, same pin and capture path as picking from the canvas.
  // No synthetic clicks, implicit consent, automatic submission or sharing.
- findingActionMessage=null;feedback.textContent='';inspectMode(true);probe={p,el:expected.el};pinned=true;$('#queue').hidden=$('#share').hidden=false;
+ findingActionMessage=null;ltext(feedback,'');inspectMode(true);probe={p,el:expected.el};pinned=true;$('#queue').hidden=$('#share').hidden=false;
  transfer.pin();refreshProbe();if(media.matches)side(false);transfer.openComposer(e);
 }
 function inspectMode(on){
@@ -1227,9 +1228,9 @@ function mountResize(p,button){
  rememberOriginal(p);
  const handle=p.handle=document.createElement('div');
  handle.className='resize';handle.tabIndex=0;
- handle.title='Ширина экрана '+p.id+' в CSS px · ← → · Shift ±10';
+ lattr(handle,'title','Ширина экрана '+p.id+' в CSS px · ← → · Shift ±10');
  handle.setAttribute('role','slider');
- handle.setAttribute('aria-label',handle.title);
+ lattr(handle,'aria-label',originalAttr(handle,'title'));
  handle.setAttribute('aria-valuemin','240');
  handle.setAttribute('aria-valuemax','2560');
  handle.setAttribute('aria-valuenow',p.width);
@@ -1312,12 +1313,12 @@ function mount(p,path){
  const tile=p.tile=document.createElement('article');
  tile.innerHTML='<button><b></b></button><small hidden>Не удалось открыть страницу. Возможно, сайт запрещает показ во фрейме</small><div class="mark" hidden></div>';
  scenarios.mount(p);
- p.error=tile.querySelector('small');p.mark=tile.querySelector('.mark');
+ p.error=tile.querySelector('small');ltext(p.error,p.error.textContent);p.mark=tile.querySelector('.mark');
  p.badge=tile.querySelector('b');
  const button=tile.querySelector('button');
  p.title=button;
  button.prepend(p.width+' × '+p.height);
- button.title='Экран '+p.id+' · Shift + клик — мультивыбор · Двойной клик или Enter — на весь холст · Стрелки — переместить';
+ lattr(button,'title','Экран '+p.id+' · Shift + клик — мультивыбор · Двойной клик или Enter — на весь холст · Стрелки — переместить');
  button.setAttribute('aria-keyshortcuts','Enter Shift+Space');
  function select(multiple){
    if(focus||comparing)return;
@@ -1377,7 +1378,7 @@ async function heartbeat(){
        if(f){choose(p,f);break}
      }
    }
- }catch{$('#status').textContent='Доска отключена. Откройте её заново';$('#status').dataset.state='error'}
+ }catch{ltext($('#status'),'Доска отключена. Откройте её заново');$('#status').dataset.state='error'}
 }
 setInterval(heartbeat,1500);
 
@@ -1405,7 +1406,7 @@ function describe(button,add){
 function caption(button){
  // Native title remains a fallback until the enhancement mounts. Never let a
  // delayed browser-native tooltip compete with the shared custom tooltip.
- if(button.title){button.dataset.tip||=button.title;button.removeAttribute('title')}
+ if(button.title){if(!button.dataset.tip)lattr(button,'data-tip',originalAttr(button,'title'));clearAttr(button,'title')}
  return (button.dataset.tip||button.getAttribute('aria-label')||button.textContent).trim();
 }
 function placeTip(button){
@@ -1455,7 +1456,7 @@ function leaveTip(button,kind){
  if(owner!==button||source!==kind)return;
  clearClose();closeTimer=setTimeout(()=>hideTip(false),TIP_GRACE);
 }
-for(const button of [...toolbar.querySelectorAll('button'),$('#sidebar')]){
+for(const button of [...toolbar.querySelectorAll('button:not(.brand-menu button)'),$('#sidebar')]){
  caption(button);
  button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')showTip(button,'hover')});
  button.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')leaveTip(button,'hover')});
@@ -1469,6 +1470,7 @@ toolbar.addEventListener('click',()=>hideTip(true),{capture:true});
 document.addEventListener('pointerdown',()=>{keyboardInput=false;hideTip(true)},{capture:true});
 document.addEventListener('keydown',e=>{keyboardInput=true;if(e.key==='Escape')hideTip(true)},{capture:true});
 window.addEventListener('resize',()=>{if(owner)placeTip(owner)});
+window.addEventListener('zametno:localechange',()=>hideTip(true));
 window.addEventListener('blur',()=>hideTip(true));
 window.addEventListener('pagehide',()=>hideTip(true));
 window.addEventListener('popstate',()=>hideTip(true));

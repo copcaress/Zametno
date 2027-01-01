@@ -1,3 +1,4 @@
+import {ltext,lattr,originalAttr} from './locale.mjs';
 // Local witnesses never enter the board state or the reviewed MCP object.
 const requireState=ok=>{if(!ok)throw Error('Incomplete replay')};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -73,12 +74,12 @@ export function verification(panes,current,selectorFor,audit,path,diagram){
  const $=s=>document.querySelector(s),button=$('#verify'),panel=$('#comparison'),summary=$('#verdict');
  let before,timer,reviewed,epoch=0;
  function show(status,message){
-  panel.hidden=false;summary.dataset.status=status;summary.textContent=message;
+  panel.hidden=false;summary.dataset.status=status;ltext(summary,message);
  }
  function pin(){
   reviewed=null;epoch++;button.hidden=!current();button.disabled=$('#share').disabled=false;
-  button.textContent=before?'Сравнить замер':'Сохранить замер';
-  button.title=before?'Сравнить с замером до исправления':'Сохранить замер до исправления';button.setAttribute('aria-label',button.title);
+  ltext(button,before?'Сравнить замер':'Сохранить замер');
+  lattr(button,'title',before?'Сравнить с замером до исправления':'Сохранить замер до исправления');lattr(button,'aria-label',originalAttr(button,'title'));
   if(before)show('unverified','Обновите экраны, повторите шаги и выберите тот же элемент. Замер доступен 15 минут.');
  }
  function bind(valid,revoke,get){

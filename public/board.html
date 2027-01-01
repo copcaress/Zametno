@@ -8,7 +8,16 @@
 <body>
 <header class="board-toolbar ui-toolbar">
  <div class="board-identity">
-  <div class="brand"><img class="brand-mark" src="zametno.png" width="28" height="28" alt=""><span>Zametno</span></div>
+  <div class="brand-menu" id="brandMenu">
+  <button type="button" class="brand brand-trigger" id="brandMenuToggle" aria-label="Меню Zametno" aria-haspopup="menu" aria-controls="brandMenuItems" aria-expanded="false"><img class="brand-mark" src="zametno.png" width="28" height="28" alt=""><span>Zametno</span><svg class="brand-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+  <div class="brand-dropdown ui-popover" id="brandMenuItems" role="menu" aria-labelledby="brandMenuToggle" hidden>
+   <div role="presentation" class="brand-menu-heading">Язык</div>
+   <button type="button" role="menuitemradio" data-locale="ru" aria-checked="true" lang="ru" tabindex="-1">Русский<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg></button>
+   <button type="button" role="menuitemradio" data-locale="en" aria-checked="false" lang="en" tabindex="-1">English<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg></button>
+   <div role="separator"></div>
+   <button type="button" role="menuitem" id="restartTour" tabindex="-1">Показать подсказки<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3a5 5 0 1 1-4.5 2.8M3 2v4h4"/></svg></button>
+  </div>
+ </div>
   <div class="project"><strong></strong><div id="status" role="status"></div></div>
  </div>
  <div class="board-tools" aria-label="Управление стендом">
