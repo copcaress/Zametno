@@ -41,7 +41,16 @@ for(const engine of before?[chromium]:[chromium,webkit])test(engine.name()+` spa
   });
   console.log(engine.name(),width,phase,g);
   if(!before){assert(g.headingGap>g.actionsGap);assert(g.disclosureGap>g.actionsGap);assert(g.outer>g.actionsGap);assert(g.contextGap<g.headingGap);assert(g.right<=width);assert(g.height<300)}
-  await page.click('#verify');await page.locator('#comparison').waitFor();await page.waitForFunction(()=>!document.querySelector('#verify').disabled);await snap('comparison');if(mobile&&!before){const [a,b]=await Promise.all([page.locator('#inspection').boundingBox(),page.locator('#comparison').boundingBox()]);assert(a.y+a.height<=b.y||b.y+b.height<=a.y,'comparison does not intercept inspector');}await page.click('#forget');
+  await page.click('#verify');await page.locator('#comparison').waitFor();await page.waitForFunction(()=>!document.querySelector('#verify').disabled);await snap('comparison');if(mobile&&!before){
+   const clear=async()=>{
+    const [a,b,dock]=await Promise.all([page.locator('#inspection').boundingBox(),page.locator('#comparison').boundingBox(),page.locator('.board-tools').boundingBox()]);
+    const overlap=(x,y)=>x.x<y.x+y.width&&x.x+x.width>y.x&&x.y<y.y+y.height&&x.y+x.height>y.y;
+    assert(!overlap(a,b),'comparison does not intercept inspector');assert(!overlap(a,dock)&&!overlap(b,dock),'paired tool cards leave dock reachable');
+    if(await page.locator('#collapsedPanel').isVisible()){const chip=await page.locator('#collapsedPanel').boundingBox();assert(!overlap(a,chip)&&!overlap(b,chip),'collapsed screen switcher remains reachable')}
+   };
+   await clear();await page.locator('#sidebar').tap();await clear();await page.locator('#sidebar').tap();await clear();
+   for(const selector of ['#queue','#verify','#share','#forget'])assert((await page.locator(selector).boundingBox()).height>=44,selector+' preserves touch size');
+  }await page.click('#forget');
   await page.click('#share');await page.locator('#package').waitFor();await snap('package');await page.keyboard.press('Escape');
   await page.click('#queue');await page.locator('#defectNote').waitFor();await snap('composer');await page.keyboard.press('Escape');await page.keyboard.press('Escape');
   await page.click('#basket');await page.locator('#basketDialog').waitFor();await snap('basket');await page.keyboard.press('Escape');

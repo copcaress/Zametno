@@ -480,3 +480,8 @@ body.keyboard-motion #catalog nav::before,body.keyboard-motion #catalog nav .ui-
  body:has(#inspection:not([hidden])) #comparison:not([hidden]){max-height:min(48vh,var(--paired-popover-room));width:min(348px,calc(100vw - 24px));right:var(--space-3)}
  body:has(#inspection:not([hidden]):not(.above)) #comparison:not([hidden]){top:calc(var(--bar) + 8px);bottom:auto}
 }
+/* A collapsed screen switcher still needs its own hit area above the top card. */
+@media(max-width:740px){
+ body.wide:has(#inspection:not([hidden])):has(#comparison:not([hidden])){--paired-popover-room:calc((100dvh - var(--bar) - var(--dock-space) - 94px)/2)}
+ body.wide:has(#inspection:not([hidden]):not(.above)) #comparison:not([hidden]),body.wide:has(#comparison:not([hidden])) #inspection.above:not([hidden]){top:calc(var(--bar) + 70px)}
+}
