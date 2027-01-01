@@ -1,8 +1,10 @@
 name: Platform acceptance (synthetic projects)
 
-# Manual release gate or an ordinary PR. No publishing or production deploy.
+# Manual gate, main updates, or an ordinary PR. No publishing or production deploy.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
 permissions:
@@ -29,9 +31,12 @@ jobs:
             arch: x64
     env:
       CI: 'true'
-      PLAYWRIGHT_BROWSERS_PATH: '${{ runner.temp }}/zametno-browsers'
-      XDG_STATE_HOME: '${{ runner.temp }}/zametno-state'
     steps:
+      - name: Configure isolated runner directories
+        shell: pwsh
+        run: |
+          "PLAYWRIGHT_BROWSERS_PATH=$(Join-Path $env:RUNNER_TEMP 'zametno-browsers')" >> $env:GITHUB_ENV
+          "XDG_STATE_HOME=$(Join-Path $env:RUNNER_TEMP 'zametno-state')" >> $env:GITHUB_ENV
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false

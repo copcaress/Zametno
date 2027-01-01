@@ -1,31 +1,63 @@
 <div align="center">
-  <img src="docs/assets/zametno.png" width="128" alt="Zametno">
+  <img src="docs/assets/zametno.png" width="96" alt="Zametno logo">
   <h1>Zametno</h1>
-  <p><strong>Test responsive layouts across 15 live viewports at once.</strong></p>
-  <p><a href="https://github.com/copcaress/Zametno/releases/download/v0.8.0/Zametno-macOS.zip"><strong>Previous 0.8.0 for macOS</strong></a> · <a href="README.ru.md">Русский</a></p>
-  <p>
-    <img alt="macOS" src="https://img.shields.io/badge/macOS-111827?style=flat-square">
-    <img alt="Node.js-22%2B" src="https://img.shields.io/badge/Node.js-22%2B-43853d?style=flat-square">
-    <img alt="Codex-MCP" src="https://img.shields.io/badge/Codex-MCP-475569?style=flat-square">
-    <img alt="Candidate-0.9.0--rc.3" src="https://img.shields.io/badge/Candidate-0.9.0--rc.3-0f766e?style=flat-square">
-  </p>
+  <p><strong>See how your app behaves on phones, tablets and desktops — in one live workspace.</strong></p>
+  <p><a href="https://github.com/copcaress/Zametno/releases/tag/v0.9.0-rc.2">Download public RC2 (macOS arm64)</a> · <a href="README.ru.md">Русский</a></p>
+  <p><img alt="Node.js 22+" src="https://img.shields.io/badge/Node.js-22%2B-43853d?style=flat-square"> <img alt="Local MCP" src="https://img.shields.io/badge/MCP-local-475569?style=flat-square"> <img alt="Main RC3 candidate" src="https://img.shields.io/badge/main-0.9.0--rc.3-0f766e?style=flat-square"></p>
 </div>
 
-Zametno is a local responsive design testing tool for web developers. Compare phone, tablet and desktop layouts in live iframes, synchronize interactions and inspect layout issues. The optional Codex plugin shares diagnostic measurements through the Model Context Protocol (MCP).
+Zametno is a local responsive-design workspace for developers and their coding agents. Open your running web app, interact with live viewports and turn layout or design problems into actionable evidence. No hosted account is required.
 
-## Agent-first setup (0.9.0-rc.3 candidate)
+![Zametno live responsive workspace](docs/assets/readme-board.png)
 
-Ask your coding agent to install Zametno from an authorized local bundle and provide its trusted SHA-256 manifest digest. Once you approve installation, the verified bundle installs the bundled Node runtime and registers the Codex plugin. Open a new project chat and say **“Launch Zametno”**. The agent discovers your local app, verifies the development server and opens the live board. Inspect the actual ready panes instead of assuming 15 loaded.
+*Example: the “Я считаю” budget app on two phones, a tablet and a desktop, using fictional data.*
 
-- [Agent-first repository test](docs/agent-first-test.ru.md)
-- [Verified bundle installation, doctor, update and removal](docs/agent01-install.ru.md)
-- [Claude Code, Copilot, Cursor and generic stdio clients](docs/mcp-clients.ru.md) · [MCP contract](docs/mcp-contract.md)
-- [Standalone launch and platform details](docs/platform.ru.md) · [Support and acceptance matrix](docs/support-matrix.md)
+## What you can do
 
-The candidate is not yet a published cross-platform release. Local Apple Silicon package/CLI and headless browser acceptance are covered; actual AI client GUI, Intel Mac and Windows/Linux variants are separately gated. Missing Playwright engines do not prevent the regular live board from opening. Scenario execution and evidence transfer require separate permission.
+- **Test responsive layouts.** Start with 15 live screens; add custom sizes (up to 24 screens). Filter phones, tablets and desktop, focus a frame, resize it, zoom, and reset its original width.
+- **Compare interactions.** Use the pointer to interact with the app, drag the canvas with Space, and optionally mirror supported actions across screens. Sync starts off and can be restored or disabled for an individual screen.
+- **Find and describe problems.** Layout checks flag potential overflow, clipped text, small tap targets and overlapping controls. Select an element and add a visual or behavioral defect even if no layout rule fires. Measurements before and after a fix help confirm the result.
+- **Hand off defects to your agent.** Select the saved defects, review their evidence, grant a limited one-use permission, and copy the request for the agent. Nothing is transferred by saving a defect alone.
+- **Work comfortably.** Three optional onboarding tips, a Russian/English live-board interface, keyboard navigation, and reduced-motion support.
 
-### From source (developer mode)
+### From a problem to a fix
 
-Install Node.js 22+ and run `npm ci`; `npm start` starts the foreground local server at [127.0.0.1:53780](http://127.0.0.1:53780/). For the portable local session use `npm run session -- start` and `npm run session -- stop`. `npm run setup:mcp` creates a local development installation, not a distributable package. For browser audits run `npx playwright install chromium webkit` after approval.
+![Pinned element and defect capture in Zametno](docs/assets/readme-defect.png)
 
-[Russian guide](README.ru.md) · [Test scenarios](docs/scenarios.ru.md)
+1. Select the affected element with **Select element** in the bottom toolbar.
+2. Add a defect and describe the actual issue. Use the same flow for visual feedback without a measured layout violation.
+3. Open **Defects**, select the items and review the diagrams, dimensions and allowed style properties. Approve only the intended data and copy the request to your coding agent.
+
+![Review saved defects before authorizing agent access](docs/assets/readme-handoff.png)
+
+Use the pointer (`V`) to interact, hold Space to pan, and press Esc to exit a selection or focused view. `Ctrl/⌘+Z` undoes a canvas position or size change, not changes within your tested app. The logo menu offers language selection and restarts the tips.
+
+## Get started
+
+**With a coding agent:** use a trusted installation bundle, verify its SHA-256 manifest, and approve the installation and client registration. Open a new project chat and ask **“Launch Zametno”**. The agent should use the existing or explicitly approved local development server, open the exact dashboard URL returned by MCP and verify how many screens are ready.
+
+**From source:** Node.js 22+ is required. In a separate checkout:
+
+```sh
+git clone https://github.com/copcaress/Zametno.git
+cd Zametno
+npm ci
+npm start
+```
+
+Open [127.0.0.1:53780](http://127.0.0.1:53780/) and enter the URL of your running local app. Use `npm run session -- start` and `npm run session -- stop` for a managed background session. To register the local developer installation with Codex, run `npm run setup:mcp` with the Codex CLI installed. Install `chromium` and `webkit` with `npx playwright install chromium webkit` for standalone audits; the live board works without them.
+
+## Local and permission-based
+
+The live board is loopback-only. Sync is opt-in and may repeat actions on hidden screens; use test data, not real secrets or production records. Normal forms are submitted once; repeating client-side forms is a separate advanced option. Scenarios require their own reviewed approval. The current-element and saved-defect MCP transfers are separate; permissions are short-lived and revocable. Masked diagrams and permitted measurements are shared instead of raw page contents by default. Local browser profiles are not physical phones, and headless WebKit is not physical Safari. The automated checks do not replace manual review of design or behavior.
+
+## Release status and documentation
+
+`main` contains the **0.9.0-rc.3 source candidate** with the new interface. The downloadable public package is still [RC2 (macOS arm64)](https://github.com/copcaress/Zametno/releases/tag/v0.9.0-rc.2); the older [0.8.0 package](https://github.com/copcaress/Zametno/releases/tag/v0.8.0) is also available. This is not a new binary release or a claim that every OS/client combination has passed acceptance.
+
+- [Agent-first setup and testing](docs/agent-first-test.ru.md) · [Bundle verification, doctor and removal](docs/agent01-install.ru.md)
+- [MCP clients](docs/mcp-clients.ru.md) · [MCP contract](docs/mcp-contract.md)
+- [Platform launch and support matrix](docs/platform.ru.md) · [Acceptance status](docs/support-matrix.md)
+- [Scenario testing](docs/scenarios.ru.md) · [Browser measurement methodology](docs/browser-results.ru.md)
+
+Run `npm test` for local synthetic regression tests. All screenshots above show a disposable test project, not real user data.
