@@ -112,7 +112,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' scenario board',async
  await page.waitForTimeout(1400);
  assert.equal(await page.locator('.scenario-result[data-state=skipped]').count(),15);
  await choose('summary','slow');await started();
- await page.locator('.row button:last-child').first().click();
+ await page.locator('.row .remove-screen').first().click();
  await wait(14);
  await choose('summary','pending');
  await page.waitForFunction(()=>events.some(e=>e[1]==='summary'));
