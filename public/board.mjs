@@ -1,4 +1,5 @@
 import {initLocale,locale,t,ltext,lattr,loption,originalAttr,clearAttr} from './locale.mjs';
+import {initTour} from './tour.mjs';
 import {scenarioMenu} from './scenario-runner.mjs';
 import {sharing,path} from './selection.mjs';
 import {profiles,layout} from './profiles.mjs';
@@ -440,7 +441,7 @@ function escapeBoard(e){
 function shortcuts(doc,signal){
  const embedded=doc!==document;
  doc.addEventListener('keydown',e=>{
-   if(e.target.closest?.('#scenarios,#brandMenu'))return;
+   if(e.target.closest?.('#scenarios,#brandMenu,#boardTour'))return;
    if(e.isTrusted&&e.key==='Escape'&&!embedded&&escapeBoard(e)){
      e.preventDefault();e.stopImmediatePropagation();return;
    }
@@ -1476,3 +1477,5 @@ window.addEventListener('pagehide',()=>hideTip(true));
 window.addEventListener('popstate',()=>hideTip(true));
 window.addEventListener('hashchange',()=>hideTip(true));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideTip(true)});
+
+initTour(config.uiPrefs,change=>workspaceMotion(()=>{change();position()}));
