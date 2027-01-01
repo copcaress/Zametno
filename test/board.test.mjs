@@ -98,7 +98,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      await page.reload();
      await page.waitForSelector('article.ready');
      await page.click('#issues');
-     await page.getByText('Игнорируются в проекте · 1',{exact:true}).click();
+     await page.getByText('Скрытые замечания · 1',{exact:true}).click();
      assert.equal(await page.locator('#findings .finding-row[data-selector="#bad"]').count(),0);
      assert(await page.locator('#findings .finding-row').count()>0);
      await page.getByRole('button',{name:'Вернуть · text-clip · #bad'}).click();
