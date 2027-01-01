@@ -271,8 +271,11 @@ function position(){
    p.row?.classList.toggle('current',active===p.id||picked.has(p));
  }
  resizeGrid(list,surface.clientWidth,surface.clientHeight);
- $('#zoom').value=Math.round(scale*100);
- $('output[for=zoom]').textContent=Math.round(scale*100)+'%';
+ const zoomControl=$('#zoom'),zoomPercent=Math.round(scale*100);
+ zoomControl.value=zoomPercent;
+ zoomControl.setAttribute('aria-valuetext',zoomPercent+'%');
+ zoomControl.style.setProperty('--zoom-fill',((zoomPercent-Number(zoomControl.min))/(Number(zoomControl.max)-Number(zoomControl.min))*100)+'%');
+ $('output[for=zoom]').textContent=zoomPercent+'%';
  $('#all').hidden=!(focus||comparing||picked.size||active||selected);
  $('#all span').textContent=focus||comparing?'Все экраны':'Снять выделение';
  $('#all').dataset.tip=focus||comparing?'Вернуться на холст (Esc)':'Снять выделение (Esc)';

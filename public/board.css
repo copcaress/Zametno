@@ -355,3 +355,42 @@ aside.ui-panel.panel-leaving[hidden]{display:flex!important;pointer-events:none;
  body.keyboard-motion .ui-dialog,body.keyboard-motion .ui-dialog::backdrop{transition:none!important;animation:none!important}
  @media(prefers-reduced-motion:reduce){.ui-dialog,.ui-dialog::backdrop{transition:none!important;animation:none!important}}
 }
+
+/* Screen filters share the toolbar's moving selection surface. Equal-width
+   cells keep the transform correct on every viewport without measuring DOM. */
+#catalog nav{position:relative;isolation:isolate;--filter-index:0}
+#catalog nav:has([data-mode=phone][aria-pressed=true]){--filter-index:1}
+#catalog nav:has([data-mode=tablet][aria-pressed=true]){--filter-index:2}
+#catalog nav:has([data-mode=web][aria-pressed=true]){--filter-index:3}
+#catalog nav::before{
+ content:'';position:absolute;z-index:0;pointer-events:none;inset-block:3px;left:3px;
+ width:calc((100% - 12px)/4);border-radius:var(--radius-md);background:var(--primary);
+ transform:translateX(calc(var(--filter-index)*(100% + 2px)));
+ transition:transform 170ms cubic-bezier(.22,.82,.22,1);
+}
+#catalog nav .ui-tab{position:relative;z-index:1;background:transparent;border-color:transparent;box-shadow:none;white-space:nowrap;transition:color var(--duration-fast) var(--ease-out),transform var(--duration-fast) var(--ease-out)}
+#catalog nav .ui-tab[aria-pressed=true]{color:var(--primary-foreground)}
+@media(hover:hover) and (pointer:fine){#catalog nav .ui-tab:not([aria-pressed=true]):not(:disabled):hover{color:var(--foreground)}}
+body.keyboard-motion #catalog nav::before,body.keyboard-motion #catalog nav .ui-tab{transition:none}
+@media(prefers-reduced-motion:reduce){#catalog nav::before,#catalog nav .ui-tab{transition:none}}
+
+/* Compact, native-accessible zoom controls; only the browser's appearance is replaced. */
+.board-footer{--zoom-control-height:34px}
+.zoom-label{margin-bottom:var(--space-1);line-height:1.35}
+.zoom-label output{font-variant-numeric:tabular-nums;font-size:12px;min-width:3ch;text-align:right}
+.zoom-controls{gap:var(--space-2)}
+.zoom-stepper{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:2px;border-radius:var(--radius-md);background:var(--muted)}
+#minus,#plus{width:var(--zoom-control-height);height:var(--zoom-control-height);min-width:var(--zoom-control-height);min-height:var(--zoom-control-height);padding:0;color:var(--foreground)}
+#minus svg,#plus svg,#fit svg{width:15px;height:15px;flex:none}
+#fit{height:calc(var(--zoom-control-height) + 4px);min-height:calc(var(--zoom-control-height) + 4px);margin:0;flex:none;padding-inline:8px;gap:5px;font-weight:550}
+#zoom{appearance:none;-webkit-appearance:none;display:block;flex:1;min-width:36px;width:0;height:var(--zoom-control-height);background:transparent;border:0;border-radius:var(--radius-sm);padding:0;margin:0;--zoom-fill:0%;touch-action:pan-y}
+#zoom::-webkit-slider-runnable-track{height:4px;border:0;border-radius:999px;background:linear-gradient(to right,var(--primary) 0%,var(--primary) var(--zoom-fill),var(--border) var(--zoom-fill),var(--border) 100%)}
+#zoom::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;margin-top:-5px;border:0;border-radius:50%;background:var(--primary);box-shadow:0 0 0 2px var(--muted);transition:transform 120ms var(--ease-out)}
+#zoom::-moz-range-track{height:4px;border:0;border-radius:999px;background:var(--border)}
+#zoom::-moz-range-progress{height:4px;border-radius:999px;background:var(--primary)}
+#zoom::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--primary);box-shadow:0 0 0 2px var(--muted);transition:transform 120ms var(--ease-out)}
+#zoom:active::-webkit-slider-thumb{transform:scale(1.12)}
+#zoom:active::-moz-range-thumb{transform:scale(1.12)}
+#zoom:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+@media(pointer:coarse){.board-footer{--zoom-control-height:44px}.zoom-stepper{gap:2px}#zoom{min-width:32px}#zoom::-webkit-slider-thumb{width:18px;height:18px;margin-top:-7px}#zoom::-moz-range-thumb{width:18px;height:18px}}
+@media(prefers-reduced-motion:reduce){#zoom::-webkit-slider-thumb{transition:none}#zoom::-moz-range-thumb{transition:none}}
