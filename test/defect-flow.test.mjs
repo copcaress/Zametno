@@ -144,6 +144,8 @@ for(const engine of [chromium,webkit])test(engine.name()+' manual style-only def
  await page.click('#defectForm .primary');await page.click('#basket');
  const row=page.locator('.defect-row').first();
  await row.locator('summary').click();
+ // Native details toggle is dispatched asynchronously; wait for its two pictures.
+ await row.locator('canvas').nth(1).waitFor({state:'visible'});
  assert.equal(await row.locator('canvas').count(),2);
  const before=JSON.parse(await row.locator('pre').textContent());
  assert.equal(before.styles.disabled,true);

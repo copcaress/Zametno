@@ -113,6 +113,12 @@ jobs:
           elseif ('${{ matrix.platform }}' -eq 'win32') { throw 'Windows portable privacy checks missing from candidate source' }
           node --test --test-concurrency=1 @tests
           if ($LASTEXITCODE -ne 0) { throw 'Native privacy/session regression gate failed' }
+      - name: Browser regressions from the earlier main CI
+        shell: pwsh
+        run: |
+          Set-Location $env:ZAM_RELEASE_SOURCE
+          node --test --test-concurrency=1 test/budget-demo.test.mjs test/button-feedback.test.mjs test/defect-flow.test.mjs test/sync-recovery-ui.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Browser regression gate failed' }
       - name: Build, round-trip the archive, and verify exact extracted package
         shell: pwsh
         run: |

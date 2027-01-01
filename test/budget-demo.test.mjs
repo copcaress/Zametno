@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {chromium,webkit} from 'playwright';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-for(const [i,engine] of [chromium,webkit].entries())test('bundled Я считаю demo — '+engine.name(),{timeout:80000},async()=>{
+for(const [i,engine] of [chromium,webkit].entries())test('bundled budget demo — '+engine.name(),{timeout:80000},async()=>{
  const temp=await mkdtemp(join(tmpdir(),'zametno-budget-demo-')),port=53962+i,origin='http://127.0.0.1:'+port;
  const proc=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:String(port),XDG_STATE_HOME:temp,ZAMETNO_REPORTS_DIR:join(temp,'reports')},stdio:'ignore'});
  let browser;
@@ -27,8 +27,11 @@ for(const [i,engine] of [chromium,webkit].entries())test('bundled Я счита�
   const frame=page.frameLocator('iframe').first();const amount=frame.locator('.amount-input-container');
   assert.equal(await amount.count(),1);
   // Real released app: open settings and navigate, then select a category.
-  await page.click('[data-mode=phone]');await page.waitForTimeout(100);
+  await page.click('[data-mode=phone]');
+  // The balance can appear before the real app finishes wiring its entry controls.
+  await frame.locator('.tag-button:enabled').waitFor({state:'visible'});
   await frame.locator('#amountInput').fill('25');
+  await frame.locator('#sendButton.send-button--visible').waitFor({state:'visible'});
   await frame.locator('.tag-button').click();
   await frame.locator('#categoriesBottomSheet.show').waitFor();
   await frame.locator('#categoriesFlexContainer').getByText('Кафе и рестораны',{exact:false}).first().click();

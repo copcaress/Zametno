@@ -117,6 +117,8 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
      assert.equal(writes,1);
      assert(await page.locator('#sync').getAttribute('aria-pressed')==='true');
      assert(!(await page.locator('#mirrorForms').isChecked()));
+     // Frame readiness can precede the status row's paint after navigation.
+     await page.locator('.row-main').last().getByText(/Проверьте состояние экрана/).waitFor({state:'visible'});
      assert.match(await page.locator('.row-main').last().innerText(),/Проверьте состояние экрана/);
      assert(!JSON.stringify(boardState(b.id)).includes('fixture=secret'));
    }finally{await browser.close();closeBoard(b.id);server.close()}

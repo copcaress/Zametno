@@ -42,6 +42,9 @@ for(const engine of [chromium,webkit])test(engine.name()+' successful state swap
  };
  assert.equal(await queue.getAttribute('aria-label'),'Добавить дефект');
  assert.equal(await grid(queue).getAttribute('aria-hidden'),'true');
+ // The inspector update and its first layout can land on the next frame.
+ await queue.waitFor({state:'visible'});
+ await page.waitForFunction(()=>{const el=document.querySelector('#queue');return el.offsetWidth>0&&el.offsetHeight>0});
  const queueSize=await dims(queue);
  await queue.hover();await queue.focus();await active(queue,0);
  await queue.click();await page.fill('#defectNote','');
