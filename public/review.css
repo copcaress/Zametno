@@ -1,0 +1,28 @@
+body{min-height:100vh}
+.review{width:min(100%,760px);margin-inline:auto;padding:var(--space-6) var(--space-4);display:grid;gap:var(--space-6);min-width:0}
+.review-heading,#results,#evidence,#consent{display:grid;gap:var(--space-3);min-width:0}
+.review-heading .brand{margin-bottom:var(--space-2)}
+.review h1{font-size:var(--text-xl)}
+.review h2{font-size:var(--text-lg)}
+#preview,#approve{justify-self:start}
+#status{color:var(--warning);overflow-wrap:anywhere}
+.review article{display:grid;gap:var(--space-2);min-width:0}
+.review article+article{border-top:1px solid var(--border);padding-top:var(--space-4)}
+.review article h3{font-size:var(--text-base);line-height:1.45;overflow-wrap:anywhere}
+.review .ui-hint{overflow-wrap:anywhere}
+.member-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.review-sample{display:grid;gap:var(--space-2);min-width:0;padding:var(--space-3);background:var(--muted);border-radius:var(--radius-md)}
+.review-sample .shot{position:relative;width:min(100%,400px);background:var(--card);overflow:hidden}
+.review-sample img{display:block;width:100%;height:auto}
+.review-sample .mark{position:absolute;border:2px solid var(--warning);background:color-mix(in srgb,var(--warning) 16%,transparent);pointer-events:none}
+.review .masked-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);align-items:start}
+.masked-pair figure{margin:0;display:grid;gap:var(--space-1);min-width:0}
+.masked-pair canvas{max-width:100%;height:auto;background:var(--muted);border-radius:var(--radius-sm)}
+.masked-pair figcaption{font-size:var(--text-xs);color:var(--muted-foreground)}
+.review summary{cursor:pointer;padding:var(--space-2) 0}
+.review pre{font:var(--text-xs)/1.5 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:280px;overflow:auto}
+#packet #approve{margin-top:var(--space-3)}
+#consent{margin-top:var(--space-3);padding:var(--space-4)}
+#resultCode{display:grid;gap:var(--space-2);min-width:0}
+#code{font-family:var(--font-mono)}
+@media(max-width:600px){.review{gap:var(--space-4);padding:var(--space-4) var(--space-3)}.review .masked-pair{grid-template-columns:1fr}}

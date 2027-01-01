@@ -1,0 +1,33 @@
+node_modules/
+reports/
+.DS_Store
+*.log
+
+.session/
+
+# Local development agents. Keep the distributable plugin/ intact.
+AGENTS.md
+AGENTS.override.md
+CLAUDE.md
+GEMINI.md
+/.lab-dev/
+/.agents/
+/.agent/
+/.codex/
+/.claude/
+/.cursor/
+/.windsurf/
+/.github/agents/
+/.github/instructions/
+/.github/skills/
+/.github/copilot-instructions.md
+/.cursorrules
+/.mcp.json
+/skills/
+/SKILL.md
+/.env
+/.env.*
+!/.env.example
+
+# Private development roadmap (local only)
+/docs/roadmap.ru.md

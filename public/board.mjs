@@ -1,0 +1,1108 @@
+import {scenarioMenu} from './scenario-runner.mjs';
+import {sharing,path} from './selection.mjs';
+import {profiles,layout} from './profiles.mjs';
+import {baseline} from './devices.js';
+import {auditDocument} from './audit.mjs';
+import {attachMirror,followSubmission,stopMirror,cancelMirror,changeMembership} from './mirror.mjs';
+const $=s=>document.querySelector(s);
+const config=await (await fetch('config')).json();
+const panes=config.panes;
+let ignored=config.ignored;
+const hiddenFinding=f=>ignored.some(([code,selector])=>code===f.code&&selector===f.selector);
+async function toggleFinding(button,code,selector,hide){
+ button.disabled=true;
+ try{
+   const response=await fetch('ignore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,selector,hide})});
+   if(!response.ok)throw Error();
+   ignored=await response.json();
+   rendered=undefined;
+   for(const pane of panes)schedule(pane);
+   findings();
+ }catch{button.disabled=false;button.textContent='Не удалось сохранить · Повторить'}
+}
+let active=0,sync=false,focus=0,selected=null,lastAction=null,command=0,sending=false,dirty=false;
+const scenarios=scenarioMenu(config,panes,connect,()=>{
+ stopMirror(panes);lastAction=null;status();
+},()=>inspecting);
+const canvas=$('main'),aside=$('aside');
+$('.project strong').textContent=config.project;
+const surface=$('#canvas'),catalog=$('#catalog'),diagnostics=$('#diagnostics');
+const media=matchMedia('(max-width:980px)');
+let mode='all',manual=null,scale=1,nextId=Math.max(...panes.map(p=>p.id))+1;
+const type=p=>p.width<600?'phone':p.width<1100?'tablet':'web';
+const groups=['phone','tablet','web'];
+const rank=p=>baseline.findIndex(d=>d.width===p.width&&d.height===p.height);
+const order=panes.slice();
+if(!config.restored)order.sort((a,b)=>groups.indexOf(type(a))-groups.indexOf(type(b))||(rank(a)<0?99:rank(a))-(rank(b)<0?99:rank(b)));
+const visible=()=>order.filter(p=>mode==='all'||mode===type(p));
+const picked=new Set(),offsets=new Map();
+let comparing=false,restoreSide=false;
+function shiftPane(p,dx,dy){
+ const prev=offsets.get(p)||{x:0,y:0};
+ offsets.set(p,{x:prev.x+dx/scale,y:prev.y+dy/scale});
+}
+let saving=Promise.resolve(),saveVersion=0;
+function saveLayout(){
+ const body=JSON.stringify(order.map(({id,width,height})=>({id,width,height})));
+ const label=$('#saved'),version=++saveVersion;
+ label.textContent='Сохраняем…';label.dataset.state='pending';
+ saving=saving.then(async()=>{
+   const r=await fetch('layout',{method:'POST',body,keepalive:true});
+   // Consume the response before queuing another write to release Chromium's keepalive quota.
+   const ack=await r.json();
+   if(!r.ok||ack.ok!==true)throw Error();
+   if(version===saveVersion){label.textContent='Сохранено';label.dataset.state='saved';}
+ }).catch(()=>{if(version===saveVersion){label.textContent='Не удалось сохранить';label.dataset.state='error';}});
+}
+function status(){
+ const ready=panes.filter(p=>p.state==='ready').length;
+ const problems=panes.filter(p=>p.syncState==='skipped'||p.syncState==='diverged').length;
+ const detail=lastAction?.singleSubmission?'форма только на источнике':lastAction?.pending?'ожидают '+lastAction.pending:problems?'расхождения '+problems:
+   lastAction?.observable?'подтверждено '+lastAction.verified+'/'+lastAction.results.length:
+   lastAction?'результат неизвестен':'';
+ const labels={open:'открыто',closed:'закрыто',unknown:'неизвестно',match:'совпадение',different:'отличается'};
+ const details=lastAction?.results?.filter(r=>r.state!=='verified').map(r=>
+   'Экран '+r.id+' · '+(r.reason||'Проверка')+' · ожидалось '+labels[r.expected]+' · фактически '+labels[r.actual]);
+ $('#status').title=details?.join('\n')||'Состояние экранов';
+ const step=lastAction?.seq?'шаг '+lastAction.seq+' · ':'';
+ const state=$('#status'),statusText='Готовы '+ready+' из '+panes.length+(sync&&detail?' · '+step+detail:'');
+ if(state.textContent!==statusText)state.textContent=statusText;
+ state.dataset.state=panes.some(p=>p.state==='error')?'error':ready===panes.length?'ready':'pending';
+ const scope=active?panes.filter(p=>p.id===active):visible();
+ const issueCount=scope.reduce((n,p)=>n+p.issues.length,0);
+ $('#issueCount').textContent=issueCount;
+ $('#issues').dataset.count=issueCount;
+ $('#issues').setAttribute('aria-label','Замечания · '+issueCount);
+ $('#issues').dataset.tip=active&&scope.length?'Экран '+scope[0].width+' × '+scope[0].height:'Видимые экраны';
+ for(const p of panes){
+   p.tile?.classList.toggle('skipped',!!p.reason);
+   p.row?.classList.toggle('skipped',!!p.reason);
+   if(p.row){
+     const label=p.row.querySelector('.row-main span:last-of-type');
+     if(label.textContent!==(p.excluded?'Исключён':p.reason||p.label))label.textContent=p.excluded?'Исключён':p.reason||p.label;
+     p.row.title=p.excluded?'Исключён':p.reason||p.label;
+   }
+ }
+}
+function resizeGrid(list,w,h){
+ const result=layout(w,h,list,0,manual);
+ scale=result.scale;
+ canvas.style.width=result.width+'px';canvas.style.height=result.height+'px';
+ const byId=new Map(list.map(p=>[p.id,p]));
+ for(const box of result.boxes){
+   const p=byId.get(box.id);
+   // Store manual displacement in canvas units. Keep the viewport and overlays together.
+   const delta=!focus&&!comparing&&offsets.get(p);
+   if(delta){
+     box.x+=delta.x*scale;box.y+=delta.y*scale;
+     box.bounds.x+=delta.x*scale;box.bounds.y+=delta.y*scale;
+   }
+   p.box=box;
+   Object.assign(p.tile.style,{left:box.x+'px',top:box.y+'px',width:box.cw+'px',height:box.ch+'px'});
+   Object.assign(p.frame.style,{left:box.bounds.x-box.x+'px',top:box.bounds.y-box.y+'px',transform:'scale('+scale+')'});
+   Object.assign(p.shield.style,{left:p.frame.style.left,top:p.frame.style.top,transform:p.frame.style.transform,width:p.width+'px',height:p.height+'px'});
+   Object.assign(p.handle.style,{left:box.bounds.x+box.bounds.width+'px',top:box.bounds.y+'px',height:box.bounds.height+'px'});
+   mark(p);
+ }
+ refreshProbe();
+}
+function position(){
+ const list=focus?panes.filter(p=>p.id===focus):comparing?[...picked]:visible();
+ for(const p of panes){
+   p.tile.classList.toggle('off',!list.includes(p));
+   p.handle.hidden=p.tile.inert=!list.includes(p);
+   p.tile.classList.toggle('picked',picked.has(p));
+   p.title.setAttribute('aria-description','Экран '+p.id+'; Shift — мультивыбор, Enter — на весь холст');
+   p.title.setAttribute('aria-pressed',String(picked.has(p)));
+   p.tile.classList.toggle('selected',focus===p.id);
+   p.row?.classList.toggle('current',active===p.id);
+ }
+ resizeGrid(list,surface.clientWidth,surface.clientHeight);
+ $('#zoom').value=Math.round(scale*100);
+ $('output[for=zoom]').textContent=Math.round(scale*100)+'%';
+ $('#all').hidden=!(focus||comparing||picked.size||offsets.size);
+ $('#compare').hidden=!!focus||comparing||!picked.size;
+ $('#compare').disabled=picked.size!==2;
+ $('#compare').textContent='Сравнить · '+picked.size;
+ $('#compare').dataset.tip='Выберите два экрана с Shift';
+}
+let offsetX=0,offsetY=0;
+function move(x,y){
+ offsetX=x;offsetY=y;
+ canvas.style.transform='translate('+x+'px,'+y+'px)';
+}
+function activate(id){
+ if(active===id)return;
+ active=id;
+ for(const p of panes){
+   p.tile.classList.toggle('current',p.id===active);
+   p.row?.classList.toggle('current',p.id===active);
+   mark(p);
+ }
+ diagnostics.scrollTop=0;status();findings();publish();
+}
+function resetView(id=0,current=id){
+ comparing=false;
+ if(!id){picked.clear();offsets.clear();restoreSide=false}
+ focus=id;manual=null;move(0,0);activate(current);position();status();findings();
+}
+function grid(){
+ const owner=visible().find(p=>p.issues.some(f=>f.id===selected));
+ const back=owner||visible().find(p=>p.id===active)||picked.values().next().value;
+ if(restoreSide)side(true);
+ restoreSide=false;
+ resetView(0,owner?.id);
+ back?.title.focus({preventScroll:true});
+}
+function expand(p){
+ if(focus===p.id)return grid();
+ restoreSide=!aside.hidden;
+ side(false);resetView(p.id);
+ p.title.focus({preventScroll:true});
+}
+$('#compare').onclick=()=>{
+ if(picked.size!==2)return;
+ comparing=true;manual=null;move(0,0);
+ restoreSide=media.matches&&!aside.hidden;
+ if(media.matches)side(false);
+ activate([...picked][0].id);position();$('#all').focus();
+};
+function zoom(value,x=surface.clientWidth/2,y=surface.clientHeight/2,pane){
+ const next=Math.max(.05,Math.min(2,value));
+ if(next===scale)return;
+ // Grid gaps and title bars are fixed pixels. Anchor to the closest actual viewport.
+ const px=x-offsetX,py=y-offsetY;
+ if(!pane){
+   let best=Infinity;
+   for(const p of panes){
+     if(p.tile.inert||!p.box)continue;
+     const b=p.box.bounds;
+     const d=Math.hypot(Math.max(0,b.x-px,px-b.x-b.width),Math.max(0,b.y-py,py-b.y-b.height));
+     if(d<best){best=d;pane=p}
+   }
+ }
+ if(!pane?.box)return;
+ const u=(px-pane.box.bounds.x)/scale,v=(py-pane.box.bounds.y)/scale;
+ manual=next;position();
+ move(x-pane.box.bounds.x-u*scale,y-pane.box.bounds.y-v*scale);
+}
+function point(e,p){
+ const b=surface.getBoundingClientRect(),r=p?.frame.getBoundingClientRect();
+ return [(r?r.x+e.clientX*scale:e.clientX)-b.x,(r?r.y+e.clientY*scale:e.clientY)-b.y];
+}
+function gestures(target,p,signal){
+ const options={capture:true,passive:false,signal};
+ let gesture;
+ target.addEventListener('wheel',e=>{
+   if((p||e.target.closest?.('.probe'))&&!e.ctrlKey&&!e.metaKey)return;
+   e.preventDefault();
+   if(gesture)return;
+   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?surface.clientHeight:1);
+   zoom(scale*Math.exp(-delta*.004),...point(e,p),p);
+ },options);
+ target.addEventListener('gesturestart',e=>{
+   e.preventDefault();gesture={scale,point:point(e,p)};
+ },options);
+ target.addEventListener('gesturechange',e=>{
+   if(!gesture)return;
+   e.preventDefault();zoom(gesture.scale*e.scale,...gesture.point,p);
+ },options);
+ target.addEventListener('gestureend',()=>gesture=null,options);
+}
+gestures(surface);
+let pan,space=false,shift=false,hand=false;
+function cursor(){
+ surface.classList.toggle('hand',space||hand);
+ surface.classList.toggle('shift-pan',shift);
+ surface.classList.toggle('dragging',!!pan);
+ $('#hand').setAttribute('aria-pressed',String(space||shift||hand));
+}
+$('#hand').onclick=()=>{hand=!hand;cursor()};
+function shortcuts(doc,signal){
+ doc.addEventListener('keydown',e=>{
+   if(e.key==='Shift'&&!e.target.closest('dialog')&&!document.querySelector('dialog[open]')){
+     shift=true;cursor();return;
+   }
+   if(e.target.closest('#scenarios'))return;
+   if(e.isTrusted&&e.key==='Escape'&&!inspecting&&!document.querySelector('dialog[open]')&&!$('#all').hidden){
+     e.preventDefault();e.stopImmediatePropagation();grid();return;
+   }
+   if(e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||e.target.isContentEditable||
+     e.target.closest('input,textarea,select,button,summary,[role=button],dialog'))return;
+   e.preventDefault();e.stopImmediatePropagation();space=true;cursor();
+ },{capture:true,signal});
+ doc.addEventListener('keyup',e=>{
+   if(e.key==='Shift'){shift=false;cursor()}
+   if(e.code==='Space'&&space){e.preventDefault();e.stopImmediatePropagation();space=false;cursor()}
+ },{capture:true,signal});
+}
+shortcuts(document);
+surface.addEventListener('pointerdown',e=>{
+ if(pan||e.button>1)return;
+ e.preventDefault();
+ const target=e.target.closest('button')||surface;
+ const pane=!focus&&!comparing&&e.button===0&&panes.find(p=>p.title===target);
+ target.setPointerCapture(e.pointerId);
+ pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:offsetX,top:offsetY,target,pane,moved:false};
+ cursor();
+});
+surface.addEventListener('pointermove',e=>{
+ if(pan?.id!==e.pointerId)return;
+ const dx=e.clientX-pan.x,dy=e.clientY-pan.y;
+ if(!pan.moved&&Math.hypot(dx,dy)<3)return;
+ pan.moved=true;
+ if(pan.pane){
+   for(const p of picked.has(pan.pane)?picked:[pan.pane])shiftPane(p,dx,dy);
+   pan.x=e.clientX;pan.y=e.clientY;position();return;
+ }
+ move(pan.left+dx,pan.top+dy);
+});
+function endPan(e){
+ if(pan?.id!==e.pointerId)return;
+ if(pan.moved&&pan.target!==surface){
+   const prevent=e=>{e.preventDefault();e.stopPropagation()};
+   for(const event of ['click','dblclick']){
+     surface.addEventListener(event,prevent,true);
+     setTimeout(()=>surface.removeEventListener(event,prevent,true),0);
+   }
+ }
+ pan=null;cursor();
+}
+for(const name of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(name,endPan);
+window.addEventListener('blur',()=>{space=false;shift=false;pan=null;cursor()});
+$('#zoom').oninput=e=>zoom(e.target.value/100);
+$('#plus').onclick=()=>zoom(scale+.1);
+$('#minus').onclick=()=>zoom(scale-.1);
+$('#fit').onclick=()=>{if(!focus&&!comparing)offsets.clear();manual=null;move(0,0);position()};
+function side(open){
+ aside.hidden=!open;document.body.classList.toggle('wide',!open);
+ if(!open)$('#issues').setAttribute('aria-pressed','false');
+ $('#sidebar').setAttribute('aria-pressed',String(open));
+}
+function inspector(open){
+ diagnostics.hidden=!open;catalog.hidden=open;side(true);
+ $('#issues').setAttribute('aria-pressed',String(open));position();findings();
+}
+$('#sidebar').onclick=()=>{if(!aside.hidden)side(false);else inspector(false)};
+function showPane(id){
+ if(media.matches)side(false);
+ if(id===focus)grid();else resetView(id);
+}
+function scrollPlan(source,target){
+ const a=source?.frame.contentDocument,b=target.frame.contentDocument;
+ if(!a||!b||a!==source.doc||b!==target.doc||a.URL!==b.URL)return null;
+ const steps=[];
+ function compare(from,to,label){
+   if(!from||!to||from.localName!==to.localName||from.closest('[data-lab-sync=off]')||to.closest('[data-lab-sync=off]'))return;
+   const ratios=(el)=>[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight];
+   const [sx,sy]=ratios(from),[tx,ty]=ratios(to);
+   const left=sx&&tx?from.scrollLeft/sx*tx:to.scrollLeft;
+   const top=sy&&ty?from.scrollTop/sy*ty:to.scrollTop;
+   const axes=[];
+   if(Math.abs(left-to.scrollLeft)>1)axes.push('горизонтальная прокрутка до '+Math.round(left)+' px');
+   if(Math.abs(top-to.scrollTop)>1)axes.push('вертикальная прокрутка до '+Math.round(top)+' px');
+   if(axes.length)steps.push({to,from,left,top,label:label+' — '+axes.join(', ')});
+ }
+ compare(a.scrollingElement,b.scrollingElement,'Страница');
+ for(const from of a.querySelectorAll('[id]')){
+   if(from===a.scrollingElement||from.matches('input,textarea,select')||from.isContentEditable)continue;
+   if(from.scrollWidth<=from.clientWidth&&from.scrollHeight<=from.clientHeight)continue;
+   const selector='#'+CSS.escape(from.id);
+   const nodes=b.querySelectorAll(selector);
+   if(nodes.length===1&&a.querySelectorAll(selector).length===1)compare(from,nodes[0],selector);
+ }
+ return steps;
+}
+function openSyncSettings(target){
+ const dialog=$('#paneSync'),select=$('#alignSource'),membership=$('#membership'),apply=$('#alignApply');
+ $('#syncTitle').textContent='Синхронизация · экран '+target.id;
+ select.replaceChildren(...panes.filter(p=>p!==target&&!p.excluded).map(p=>new Option('Экран '+p.id+' · '+p.width+' × '+p.height,p.id)));
+ let preview;
+ const plan=()=>scrollPlan(panes.find(p=>p.id===Number(select.value)),target);
+ function refresh(){
+   membership.textContent=target.excluded?'Вернуть в синхронизацию':'Исключить из синхронизации';
+   preview=plan();
+   apply.disabled=scenarios.active||!sync||target.excluded||!preview?.length;
+   $('#alignPreview').textContent=preview===null?'Нужны два доступных экрана на одной странице.':
+     preview.map(step=>step.label).join(' · ')||'Различий доступной прокрутки нет.';
+ }
+ membership.onclick=()=>{
+   changeMembership(target,panes);lastAction=null;status();publish();
+   if(target.excluded)dialog.close();else refresh();
+ };
+ select.onchange=refresh;
+ apply.onclick=()=>{
+   const current=plan();
+   if(!current||current.length!==preview.length||current.some((s,i)=>['from','to','left','top'].some(k=>s[k]!==preview[i][k]))){refresh();return}
+   for(const {to,left,top} of current){
+     target.muted.set(to,{left,top});
+     to.scrollTo({left,top,behavior:'instant'});
+   }
+   dialog.close();
+ };
+ refresh();dialog.showModal();
+}
+function renderList(){
+ const list=visible();
+ $('#total').textContent=list.length===panes.length?list.length:list.length+' / '+panes.length;
+ $('#add').disabled=panes.length>=24;
+ $('#add').title=$('#add').disabled?'До 24 экранов. Уберите один, чтобы добавить новый':'Добавить экран';
+ for(const b of document.querySelectorAll('nav button')){
+   b.setAttribute('aria-pressed',String(mode===b.dataset.mode));
+   b.disabled=b.dataset.mode!=='all'&&!panes.some(p=>type(p)===b.dataset.mode);
+   b.onclick=()=>{mode=b.dataset.mode;renderList();resetView();if(media.matches)side(false)};
+ }
+ const sections=list.map((p,i)=>i===0||type(p)!==type(list[i-1])?type(p):null).filter(Boolean);
+ const groupRows=mode==='all'&&sections.length>1&&sections.length===new Set(sections).size;
+ const rows=list.map((p,index)=>{
+   const device=baseline.find(d=>d.width===p.width&&d.height===p.height);
+   const row=p.row=document.createElement('div');
+   row.className='row';
+   row.innerHTML='<button class="ui-button row-main" data-variant="ghost"><span></span><span></span></button><button class="ui-button row-action sync-settings" data-variant="ghost" data-size="icon-sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg></button><button class="ui-button row-action remove-screen" data-variant="ghost" data-size="icon-sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>';
+   const [go,settings,remove]=row.querySelectorAll('button');
+   p.label=device?.label||({phone:'Телефон',tablet:'Планшет',web:'Веб'})[type(p)];
+   go.querySelector('span').textContent=p.width+' × '+p.height;
+   go.querySelector('span:last-of-type').textContent=p.label;
+   go.title=p.label;
+   go.setAttribute('aria-description','Открыть экран '+p.id+' на весь холст');
+   if(scenarios.active)go.append(p.result);
+   go.onclick=()=>showPane(p.id);
+   row.onmouseenter=()=>p.tile.classList.add('highlight');
+   row.onmouseleave=()=>p.tile.classList.remove('highlight');
+   settings.title='Синхронизация экрана '+p.id;
+   settings.setAttribute('aria-label',settings.title);
+   settings.onclick=()=>openSyncSettings(p);
+   remove.setAttribute('aria-label','Убрать '+p.width+' × '+p.height);
+   for(const direction of [-1,1]){
+     const arrow=document.createElement('button'),other=list[index+direction];
+     arrow.className='ui-button row-action order';arrow.dataset.variant='ghost';arrow.dataset.size='icon-sm';
+     arrow.innerHTML=direction<0?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg>';
+     arrow.title='Переместить экран '+p.id+(direction<0?' выше':' ниже');
+     arrow.setAttribute('aria-label',arrow.title);
+     arrow.disabled=!other;
+     arrow.onclick=()=>{
+       const a=order.indexOf(p),b=order.indexOf(other);
+       [order[a],order[b]]=[other,p];
+       renderList();position();saveLayout();
+       p.row.querySelector('button').focus();
+     };
+     settings.before(arrow);
+   }
+   remove.disabled=panes.length===1;
+   remove.onclick=()=>{
+     scenarios.revoke?.();scenarios.cancel(p);p.controller?.abort();cancelMirror(p);clearTimeout(p.timer);pending.delete(p);p.frame.onload=null;
+     p.handle.remove();order.splice(order.indexOf(p),1);saveLayout();p.tile.remove();panes.splice(panes.indexOf(p),1);scenarios.update();
+     if(p.issues.some(f=>f.id===selected))selected=null;
+     if(!visible().length)mode='all';
+     lastAction=null;renderList();resetView();publish();
+   };
+   if(groupRows&&(index===0||type(p)!==type(list[index-1]))){
+     const heading=document.createElement('div');heading.className='device-group-label';heading.textContent={phone:'Телефоны',tablet:'Планшеты',web:'Веб'}[type(p)];
+     return [heading,row];
+   }
+   return [row];
+ });
+ $('#devices').replaceChildren(...rows.flat());
+ status();
+}
+const picker=$('#picker'),preset=$('#preset');
+const extraSizes=[[800,1280],[810,1080],[820,1180],[1536,864],[1280,720],[2560,1600]];
+const presets=[...baseline,...profiles().filter(p=>p.width>=600),...extraSizes.map(([width,height])=>({width,height}))];
+for(const category of groups){
+ const group=document.createElement('optgroup');
+ group.label={phone:'Телефоны',tablet:'Планшеты',web:'Веб'}[category];
+ for(const d of presets.filter(p=>type(p)===category)){
+   const size=d.width+' × '+d.height;
+   group.append(new Option(d.label?size+' · '+d.label:size,d.width+'x'+d.height));
+ }
+ preset.append(group);
+}
+preset.onchange=()=>{if(preset.value)[$('#width').value,$('#height').value]=preset.value.split('x')};
+for(const el of document.querySelectorAll('.sizes input'))el.oninput=()=>{preset.value=''};
+$('#add').onclick=()=>picker.showModal();
+$('#cancel').onclick=()=>picker.close();
+$('#custom').onsubmit=e=>{
+ e.preventDefault();if(panes.length>=24)return;
+ const p={id:nextId++,width:$('#width').valueAsNumber,height:$('#height').valueAsNumber};
+ const source=panes.find(x=>x.id===active)||visible().find(x=>x.doc);
+ let path=config.path;
+ try{if(source?.doc?.location.origin===location.origin)path=source.doc.location.pathname}catch{}
+ if(mode!=='all'&&mode!==type(p))mode=type(p);
+ order.push(p);saveLayout();panes.push(p);mount(p,path);lastAction=null;picker.close();renderList();resetView();publish();
+};
+function mark(p){
+ p.mark.hidden=true;
+ const f=p.issues.find(f=>f.id===selected);
+ if(!f||!p.box||!p.doc)return;
+ try{
+   const els=p.doc.querySelectorAll(f.selector);
+   if(els.length!==1)return;
+   const r=els[0].getBoundingClientRect(),b=p.box;
+   const x=Math.max(0,r.left),y=Math.max(0,r.top);
+   Object.assign(p.mark.style,{left:b.bounds.x-b.x+x*b.scale+'px',top:b.bounds.y-b.y+y*b.scale+'px',
+     width:Math.max(0,Math.min(p.width,r.right)-x)*b.scale+'px',height:Math.max(0,Math.min(p.height,r.bottom)-y)*b.scale+'px'});
+   p.mark.hidden=false;
+ }catch{}
+}
+function choose(p,f){
+ if(transfer.isEditing()){transfer.warnEditing();return}
+ if(!p.issues.includes(f))return;
+ findingActionMessage=null;
+ if(mode!=='all'&&mode!==type(p)){mode='all';renderList()}
+ resetView(p.id);selected=f.id;inspector(true);if(media.matches){side(false);p.title.focus({preventScroll:true})}
+ try{
+   const els=p.doc.querySelectorAll(f.selector);
+   if(els.length===1){
+     const root=p.doc.scrollingElement,rect=els[0].getBoundingClientRect();
+     if(rect.bottom<0||rect.top>=p.height){
+       const top=Math.max(0,Math.min(root.scrollHeight-p.height,root.scrollTop+rect.top-40));
+       p.muted.set(root,{top,left:root.scrollLeft});
+       root.scrollTo({top,behavior:'instant'});
+     }
+   }
+ }catch{}
+ mark(p);publish();
+}
+let rendered,findingActionMessage=null;
+const collapsedState=new Map(),findingTargets=new WeakMap();
+const plural=(n,one,few,many)=>n%100>=11&&n%100<=14?many:n%10===1?one:n%10>=2&&n%10<=4?few:many;
+const issueLabel=n=>n+' '+plural(n,'замечание','замечания','замечаний');
+const issueName=code=>({overflow:'Выход за экран','tap-target':'Малая область нажатия','text-clip':'Возможное обрезание текста',occlusion:'Возможное перекрытие элемента'}[code]||code);
+function measurements(f){
+ const e=f.evidence;
+ const rect=r=>[r.x,r.y,r.w,r.h].join(', ');
+ switch(f.code){
+   case 'overflow':return 'Документ '+e.documentWidth+' px · viewport '+e.viewportWidth+' px · превышение '+e.excess+' px';
+   case 'tap-target':return 'Размер '+e.width+' × '+e.height+' px · проверяемый минимум '+e.minimum+' px';
+   case 'text-clip':return 'Фрагмент (x, y, w, h) '+rect(e.fragment)+' px · контейнер '+e.client.join(' × ')+' px · содержимое '+e.scroll.join(' × ')+' px · overflow '+e.overflow.join(' / ');
+   case 'occlusion':return 'Перекрывает '+e.blocker+' · прямоугольник '+rect(e.blockerBox)+' px · точки (доли ширины, высоты) '+e.sampleFractions.map(p=>p.join(', ')).join(' / ');
+ }
+}
+function findingFact(f){
+ const e=f.evidence;
+ switch(f.code){
+   case 'overflow':return 'За границей: '+(f.message.match(/(?:на |превышение )([\d.]+) px/)?.[1]??Math.round(e.excess))+' px';
+   case 'tap-target':return Math.round(e.width)+' × '+Math.round(e.height)+' px при минимуме '+e.minimum+' px';
+   case 'text-clip':return 'Текст: '+e.fragment.w+' × '+e.fragment.h+' px · контейнер: '+e.client.join(' × ')+' px';
+   case 'occlusion':return 'Обнаружено перекрытие в '+e.sampleFractions.length+' точках';
+   default:return f.message;
+ }
+}
+function findings(){
+ if(aside.hidden||diagnostics.hidden)return;
+ const list=$('#findings'),scope=visible(),current=scope.find(p=>p.id===active);
+ const signature=JSON.stringify([focus,active,selected,ignored,scope.map(p=>[p.id,p.label,p.state,p.limited,p.generation,p.run,p.issues])]);
+ if(signature===rendered)return;
+ rendered=signature;
+ const previousFocus=list.contains(document.activeElement)?document.activeElement.dataset.focusKey:null;
+ const top=diagnostics.scrollTop;
+ for(const d of list.querySelectorAll('details[data-disclosure]'))collapsedState.set(d.dataset.disclosure,d.open);
+ // Only persist the fixed sections and the currently selected finding; never grow a history of removed issue IDs.
+ for(const k of collapsedState.keys())if((k.startsWith('tech:')&&k!=='tech:'+selected)||
+   (k.startsWith('type:')&&!panes.some(p=>k.startsWith('type:'+p.id+':'))))collapsedState.delete(k);
+ list.replaceChildren();
+ const checked=scope.filter(p=>p.state==='ready'),partial=checked.filter(p=>p.limited).length;
+ const unavailable=scope.filter(p=>p.state==='error').length;
+ const pending=scope.length-checked.length-unavailable;
+ const total=scope.reduce((n,p)=>n+p.issues.length,0);
+ const summary=$('#summary');
+ const affected=scope.filter(p=>p.issues.length).length;
+ const coverage='Проверено '+checked.length+' из '+scope.length+' экранов';
+ const complete=!pending&&!partial&&!unavailable;
+ const count=current?.issues.length??total;
+ const overall=total?issueLabel(total)+(affected>1?' на '+affected+' '+plural(affected,'экране','экранах','экранах'):''):'0 замечаний';
+ const parts=[];
+ if(current)parts.push(['summary-scope','Выбранный экран']);
+ parts.push(['summary-count',count?issueLabel(count):complete?'Без замечаний':'0 замечаний']);
+ if(current&&(total!==count||affected>1))parts.push(['summary-meta','В наборе: '+overall]);
+ if(!current&&affected>1)parts.push(['summary-meta','На '+affected+' '+plural(affected,'экране','экранах','экранах')]);
+ parts.push(['summary-coverage',coverage]);
+ if(partial||unavailable||pending)parts.push(['summary-notice',[partial&&'Частично: '+partial,unavailable&&'Недоступно: '+unavailable,pending&&'Проверяем: '+pending].filter(Boolean).join(' · ')]);
+ const summaryKey=JSON.stringify(parts);
+ if(summary.dataset.content!==summaryKey){
+   summary.dataset.content=summaryKey;summary.dataset.complete=String(complete);summary.dataset.count=String(count);
+   summary.replaceChildren(...parts.map(([kind,value])=>{
+     const node=document.createElement(kind==='summary-count'?'strong':'span');node.className=kind;node.textContent=value;return node;
+   }));
+ }
+ function disclosure(parent,label,key){
+   const details=document.createElement('details'),title=document.createElement('summary');
+   details.dataset.disclosure=key;title.dataset.focusKey=key;const words=document.createElement('span');words.textContent=label;title.append(words);
+   details.open=collapsedState.get(key)||false;details.append(title);parent.append(details);
+   return details;
+ }
+ function stateLabel(p){return p.state==='error'?'Страница недоступна':p.state!=='ready'?'Проверяем…':
+   (p.issues.length?issueLabel(p.issues.length):p.limited?'В проверенной части замечаний нет':'Замечаний нет')+(p.limited?' · проверка частичная':'')}
+ function group(p,parent,{compact=false}={}){
+   const block=document.createElement('section'),heading=document.createElement('h3'),note=document.createElement('p'),head=document.createElement('div');
+   block.className='group'+(p===current?' primary':'');
+   block.dataset.pane=p.id;
+   head.className='finding-group-header';heading.textContent=p.width+' × '+p.height;
+   head.append(heading);
+   if(p.issues.length>1&&p!==current){const amount=document.createElement('span');amount.className='ui-badge';amount.dataset.variant='outline';amount.textContent=String(p.issues.length);amount.setAttribute('aria-label',issueLabel(p.issues.length));head.append(amount)}
+   const isClean=p.state==='ready'&&!p.issues.length&&!p.limited;
+   if(compact)block.classList.add('finding-status');
+   note.className='finding-group-note';note.textContent=p.label+(p.issues.length?(p.limited?' · проверка частичная':''):compact&&isClean?'':' · '+stateLabel(p));
+   block.append(head,note);parent.append(block);
+   const byType=new Map();
+   for(const f of p.issues){if(!byType.has(f.code))byType.set(f.code,[]);byType.get(f.code).push(f)}
+   // Repeated symptoms are grouped only for navigation; every measured target remains selectable.
+   for(const [code,items] of byType){
+     const section=items.length>1?disclosure(block,issueName(code)+' · '+items.length,'type:'+p.id+':'+code):block;
+     if(section!==block){section.className='finding-type';if(items.some(f=>f.id===selected))section.open=true}
+     for(const f of items){
+     const btn=document.createElement('button'),title=document.createElement('span'),fact=document.createElement('span');
+     btn.className='ui-button finding-row';btn.dataset.variant='outline';btn.dataset.code=f.code;btn.dataset.selector=f.selector;
+     btn.dataset.focusKey='finding:'+f.id;btn.dataset.verdict=f.verdict;
+     title.className='finding-name';title.textContent=issueName(f.code);
+     fact.className='finding-fact';fact.textContent=findingFact(f);
+     if(p.issues.some(other=>other!==f&&other.code===f.code&&findingFact(other)===findingFact(f)))fact.textContent+=' · x '+f.box.x+', y '+f.box.y;
+     btn.append(title,fact);
+     btn.setAttribute('aria-pressed',String(selected===f.id));btn.onclick=()=>{const latest=p.issues.find(i=>i.id===f.id);if(latest)choose(p,latest)};
+     section.append(btn);
+     if(selected===f.id){
+       const expanded=document.createElement('div'),hint=document.createElement('p'),ignore=document.createElement('button');
+       expanded.className='finding-selected';hint.textContent=f.verdict==='measured'?'Измерено на экране.':'Проверьте, не задумано ли это.';
+       expanded.append(hint);
+       const create=document.createElement('button'),feedback=document.createElement('p');
+       create.className='ui-button primary finding-action finding-create';create.dataset.focusKey='create:'+f.id;
+       create.textContent='Добавить дефект';feedback.className='finding-feedback';feedback.setAttribute('role','status');
+       if(findingActionMessage?.id===f.id)feedback.textContent=findingActionMessage.text;
+       create.onclick=e=>addFindingDefect(e,p,f,feedback);
+       expanded.append(create,feedback);
+       const details=disclosure(expanded,'Технические данные','tech:'+f.id),pre=document.createElement('pre');
+       pre.textContent=[
+         'Правило: '+f.code+' · '+f.verdict, 'ID: '+f.id,'Селектор: '+f.selector,
+         f.message, 'Прямоугольник (x, y, w, h) · '+Object.values(f.box).join(', ')+' CSS px',
+         measurements(f),f.url+' · '+f.profile.width+' × '+f.profile.height+' · прокрутка '+f.scroll.join(', '),
+         'Выберите '+f.selector+'. '+f.step
+       ].join('\n');details.append(pre);
+       ignore.className='ui-button finding-action';ignore.dataset.variant='ghost';ignore.dataset.focusKey='hide:'+f.id;ignore.textContent='Скрыть в этом проекте';
+       ignore.onclick=()=>toggleFinding(ignore,f.code,f.selector,true);
+       expanded.append(ignore);section.append(expanded);
+     }
+     }
+   }
+ }
+ if(current){
+   group(current,list);
+   if(!focus){
+     const clear=document.createElement('button');
+     clear.className='ui-button finding-action';clear.dataset.variant='ghost';clear.dataset.focusKey='clear';clear.textContent='Снять выбор';clear.onclick=()=>{selected=null;activate(0)};
+     list.firstChild.append(clear);
+   }
+ }
+ const rest=scope.filter(p=>p!==current);
+ const problematic=rest.filter(p=>p.issues.length);
+ const other=rest.filter(p=>!p.issues.length);
+ if(problematic.length){
+   const parent=current?disclosure(list,'Другие экраны · '+issueLabel(problematic.reduce((n,p)=>n+p.issues.length,0)),'rest'):list;
+   for(const p of problematic)group(p,parent);
+ }else if(!current){
+   if(!complete){
+     const empty=document.createElement('p');empty.className='finding-empty';
+     empty.textContent=pending?'Результаты появятся после проверки.':partial||unavailable?'В проверенной части замечаний нет.':'На проверенных экранах замечаний нет.';
+     list.append(empty);
+   }
+ }
+ if(other.length){
+   const allClean=other.every(p=>p.state==='ready'&&!p.limited);
+   const section=disclosure(list,(allClean?'Без замечаний':'Состояние экранов')+' · '+other.length,'statuses');
+   for(const p of other)group(p,section,{compact:true});
+ }
+ if(ignored.length){
+   const section=disclosure(list,'Игнорируются в проекте · '+ignored.length,'ignored');
+   for(const [code,selector] of ignored){
+     const restore=document.createElement('button');
+     restore.className='ui-button finding-action finding-restore';restore.dataset.variant='outline';
+     restore.dataset.focusKey='restore:'+code+':'+selector;restore.textContent='Вернуть · '+code+' · '+selector;
+     restore.onclick=()=>toggleFinding(restore,code,selector,false);section.append(restore);
+   }
+ }
+ diagnostics.scrollTop=top;
+ if(previousFocus){
+   const next=Array.from(list.querySelectorAll('[data-focus-key]')).find(el=>el.dataset.focusKey===previousFocus&&el.getClientRects().length);
+   (next||list.querySelector('.finding-row[aria-pressed="true"],details>summary,.finding-row'))?.focus({preventScroll:true});
+ }
+}
+function report(kind,source,applied,info={}){
+ lastAction={kind,source,applied,skipped:Math.max(0,(info.results?.length??panes.filter(p=>!p.excluded).length-1)-applied-(info.pending||0)),...info,at:Date.now()};
+ status();publish();
+}
+function publish(){
+ dirty=true;
+ if(sending)return;
+ sending=true;
+ setTimeout(async()=>{
+   dirty=false;
+   const snapshot=panes.map(({id,width,height,state,reason,syncState,excluded=false,issues,limited,measuredAt,viewport,documentWidth,revision})=>
+     ({id,active:id===active,width,height,state,reason,syncState,excluded,issues,limited,measuredAt,viewport,documentWidth,revision}));
+   try{
+     const r=await fetch('state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({panes:snapshot,selected,sync,lastAction,dpr:devicePixelRatio})});
+     if(!r.ok)throw Error();
+   }catch{$('#status').textContent='Нет связи с MCP';$('#status').dataset.state='error'}
+   sending=false;if(dirty)publish();
+ },180);
+}
+const pending=new Set();
+let running=false;
+function drain(){
+ if(!pending.size){running=false;return}
+ running=true;
+ const p=pending.values().next().value;
+ pending.delete(p);
+ try{
+   if(p.doc&&p.doc===p.frame.contentDocument){
+     const result=auditDocument(p.doc.defaultView);
+     const previous=p.issues;
+     p.issues=result.issues.filter(f=>!hiddenFinding(f)).map(f=>{
+       const old=previous.find(x=>x.code===f.code&&x.selector===f.selector);
+       const issue={...f,id:old?.id||p.id+'-'+crypto.randomUUID().slice(0,8),
+         url:config.origin,paneId:p.id,
+         verdict:f.code==='overflow'?'measured':'suspected'};
+       const candidates=p.doc.querySelectorAll(f.selector);
+       if(candidates.length===1)findingTargets.set(issue,{doc:p.doc,run:p.run,generation:p.generation,el:candidates[0]});
+       return issue;
+     });
+     if(previous.some(x=>x.id===selected)&&!p.issues.some(x=>x.id===selected))selected=null;
+     p.viewport=result.viewport;p.documentWidth=result.documentWidth;p.limited=result.limited;
+     p.measuredAt=Date.now();p.revision++;p.state='ready';paint(p);
+   }
+ }catch{
+   if(p.issues.some(f=>f.id===selected))selected=null;
+   p.issues=[];p.state='error';paint(p);
+ }
+ setTimeout(drain,12);
+}
+function schedule(p){
+ if(!p.doc)return;
+ clearTimeout(p.timer);
+ p.since??=performance.now();
+ p.timer=setTimeout(()=>{
+   p.since=null;pending.add(p);
+   if(!running)drain();
+ },Math.max(0,Math.min(180,1200-(performance.now()-p.since))));
+}
+function paint(p){
+ p.tile.classList.toggle('ready',p.state==='ready');
+ p.tile.classList.toggle('error',p.state==='error');
+ p.badge.textContent=p.issues.length||'';
+ p.frame.hidden=p.state==='error';
+ p.error.hidden=p.state!=='error';
+ mark(p);status();findings();publish();
+}
+function connect(p){
+ scenarios.revoke?.();
+ scenarios.cancel(p);
+ if(lastAction?.source===p.id)lastAction=null;
+ p.controller?.abort();clearTimeout(p.timer);pending.delete(p);
+ if(p.issues.some(f=>f.id===selected))selected=null;
+ p.issues=[];p.doc=null;p.state='loading';p.measuredAt=p.documentWidth=p.viewport=undefined;
+ try{
+   const doc=p.frame.contentDocument;
+   if(!doc||!doc.body||doc.body.hasAttribute('data-lab-error')||doc.location.origin!==location.origin)throw Error();
+   p.doc=doc;if(p.syncState!=='skipped')p.reason="";followSubmission(p,panes,sync&&!scenarios.active&&!p.excluded,report);
+   const controller=p.controller=new AbortController(),signal=controller.signal;
+   gestures(doc,p,signal);shortcuts(doc,signal);
+   doc.addEventListener('pointerdown',e=>{if(e.isTrusted)activate(p.id)},{capture:true,signal});
+   attachMirror(p,panes,()=>sync&&!scenarios.active&&!inspecting&&!p.excluded,report,signal,()=>$('#mirrorForms').checked);
+   p.trace=[];p.run=(p.run||0)+1;p.steps=[];p.generation=0;
+   for(const type of ['click','input','change','scroll','submit'])doc.addEventListener(type,e=>{
+     const node=e.target===doc?doc.documentElement:e.target;
+     const key=[type,path(node),node.localName,e.isTrusted];
+     if(p.trace.length<=64&&(type!=='scroll'||String(p.trace.at(-1))!==String(key)))p.trace.push(key);
+     p.generation++;
+     if(type!=='scroll'||p.steps.at(-1)!==type)p.steps.push(type);
+     if(p.steps.length>12)p.steps.shift();
+   },{capture:true,passive:true,signal});
+   const update=()=>{schedule(p);if(probe)refreshProbe()};
+   const mutations=new MutationObserver(()=>{p.generation++;update()}),sizes=new ResizeObserver(update);
+   mutations.observe(doc.body,{attributes:true,childList:true,subtree:true,characterData:true});
+   sizes.observe(doc.body);sizes.observe(doc.documentElement);
+   signal.addEventListener('abort',()=>{mutations.disconnect();sizes.disconnect()});
+   for(const name of ['toggle','close','cancel','scroll','transitionend','animationend','load','input','click'])doc.addEventListener(name,update,{capture:true,passive:true,signal});
+   doc.fonts?.ready.then(()=>{if(!signal.aborted)update()});
+   schedule(p);
+ }catch{p.state='error'}
+ paint(p);refreshProbe();
+}
+// The board owns the hit surface. No pointer event needs to enter the app.
+const inspectButton=$('#inspect'),readout=$('#inspection');
+let inspecting=false,probe=null,pinned=false,probeFrame=0;
+const transfer=sharing(panes,()=>pinned?probe:null,selectorFor,auditDocument,scenarios.evidence);
+function selectorFor(el){
+ const parts=[];
+ for(let node=el;node;node=node.parentElement){
+   if(node.id){parts.unshift('#'+CSS.escape(node.id));break}
+   const classes=Array.from(node.classList,c=>'.'+CSS.escape(c)).join('');
+   parts.unshift(CSS.escape(node.localName)+classes);
+   if(classes)break;
+ }
+ return parts.join(' > ');
+}
+function outline(p,el,kind){
+ const r=el.getBoundingClientRect();
+ const box=document.createElement('div');
+ box.className='probe-'+kind;
+ Object.assign(box.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+ p.shield.append(box);
+}
+function showProbeContext(context){
+ const actions=$('#probeActions'),pill=$('#probePinned'),meta=$('#probeContext'),help=$('#probeHelp'),details=$('#probeDetails');
+ if(!context){
+   $('#probeTitle').textContent='Выберите элемент';actions.hidden=pill.hidden=meta.hidden=true;help.hidden=false;details.open=false;
+   return;
+ }
+ const {el,p,r}=context;
+ const names={a:'Ссылка',button:'Кнопка',input:'Поле ввода',textarea:'Поле ввода',select:'Список выбора',img:'Изображение',svg:'Иконка',video:'Видео',p:'Абзац',h1:'Заголовок',h2:'Заголовок',h3:'Заголовок',label:'Подпись',nav:'Навигация',header:'Шапка',footer:'Подвал',form:'Форма'};
+ const name=Object.hasOwn(names,el.localName)?names[el.localName]:'Элемент';
+ const title=name+(name==='Элемент'?' · '+el.localName:'');
+ const size=value=>Number(value.toFixed(1));
+ const text='Экран '+p.width+' × '+p.height+' · Элемент '+size(r.width)+' × '+size(r.height)+' px';
+ if($('#probeTitle').textContent!==title)$('#probeTitle').textContent=title;
+ if(meta.textContent!==text)meta.textContent=text;
+ meta.hidden=false;actions.hidden=pill.hidden=!pinned;help.hidden=pinned;
+ if(!pinned)details.open=false;
+}
+function refreshProbe(){
+ if(!inspecting||probeFrame)return;
+ probeFrame=requestAnimationFrame(()=>{
+   probeFrame=0;
+   if(!inspecting)return;
+   for(const p of panes)p.shield.replaceChildren();
+   if(!probe?.el.isConnected||!panes.includes(probe.p)||probe.p.frame.contentDocument!==probe.el.ownerDocument){
+     probe=null;pinned=false;$('#queue').hidden=$('#share').hidden=true;transfer.pin();
+     if(transfer.isEditing()){transfer.staleDraft();readout.classList.add("pinned")}else readout.classList.remove("pinned");
+     $('#probeText').textContent='Наведите на элемент · клик закрепляет · Esc выход';showProbeContext(null);
+     return;
+   }
+   const {el,p}=probe,r=el.getBoundingClientRect(),s=p.frame.contentWindow.getComputedStyle(el);
+   const selector=selectorFor(el),parent=el.parentElement;
+   if(parent)outline(p,parent,'parent');
+   outline(p,el,'target');
+   const lines=[
+     (pinned?'Закреплено · ':'')+'№'+p.id+' · '+p.width+' × '+p.height+' · '+selector,
+     'Родитель '+(parent?selectorFor(parent):'—'),
+     'CSS px · x '+r.x.toFixed(1)+' · y '+r.y.toFixed(1)+' · '+r.width.toFixed(1)+' × '+r.height.toFixed(1),
+     'margin '+s.margin+' · padding '+s.padding,
+     s.display+' · '+s.position+' · '+s.fontSize+' / '+s.lineHeight+' · '+s.color
+   ];
+   const sources=p.doc.querySelectorAll(selector);
+   for(const other of panes){
+     let state='недоступно';
+     if(other.doc&&other.doc===other.frame.contentDocument){
+       const matches=other===p?sources:other.doc.querySelectorAll(selector);
+       if(matches.length>1)state='неоднозначно × '+matches.length;
+       else if(!matches.length)state='отсутствует';
+       else if(other===p)continue;
+       else if(sources.length!==1)state='неоднозначно на источнике';
+       else if(!matches[0].getClientRects().length)state='скрыто';
+       else{
+         state='совпадение';
+         outline(other,matches[0],'match');
+       }
+     }
+     lines.push('№'+other.id+' · '+other.width+' × '+other.height+' · '+state);
+   }
+   readout.classList.toggle('pinned',pinned);showProbeContext({el,p,r});
+   const details=lines.join('\n');
+   if($('#probeText').textContent!==details)$('#probeText').textContent=details;
+   const bounds=p.frame.getBoundingClientRect();
+   readout.classList.toggle('above',bounds.y+(r.y+r.height/2)*scale>innerHeight/2);
+ });
+}
+function addFindingDefect(e,p,f,feedback){
+ if(!e.isTrusted)return;
+ const fail=text=>{findingActionMessage={id:f.id,text};feedback.textContent=text};
+ if(transfer.isEditing()){transfer.warnEditing();fail('Сохраните или отмените открытый дефект.');return}
+ const expected=findingTargets.get(f);
+ const currentFinding=p.issues.find(i=>i.id===f.id);
+ const latest=currentFinding&&findingTargets.get(currentFinding);
+ try{
+   if(active!==p.id||selected!==f.id||p.state!=='ready'||!expected||!latest||
+      expected.doc!==p.doc||p.frame.contentDocument!==p.doc||expected.run!==p.run||latest.run!==p.run||
+      expected.generation!==p.generation||latest.generation!==p.generation||expected.el!==latest.el||
+      !expected.el.isConnected||expected.el.ownerDocument!==p.doc)throw Error();
+   const matches=p.doc.querySelectorAll(f.selector);
+   if(matches.length!==1||matches[0]!==expected.el||!expected.el.getClientRects().length||
+      !auditDocument(p.doc.defaultView).issues.some(i=>i.code===f.code&&i.selector===f.selector))throw Error();
+ }catch{
+   fail('Замечание изменилось. Выберите его заново после проверки.');
+   return;
+ }
+ // Real diagnostics button event, same pin and capture path as picking from the canvas.
+ // No synthetic clicks, implicit consent, automatic submission or sharing.
+ findingActionMessage=null;feedback.textContent='';inspectMode(true);probe={p,el:expected.el};pinned=true;$('#queue').hidden=$('#share').hidden=false;
+ transfer.pin();refreshProbe();if(media.matches)side(false);transfer.openComposer(e);
+}
+function inspectMode(on){
+ if(transfer.isEditing()){transfer.warnEditing();return}
+ inspecting=on;pinned=false;probe=null;
+ inspectButton.setAttribute('aria-pressed',String(on));
+ readout.hidden=!on;$('#queue').hidden=$('#share').hidden=true;transfer.pin();
+ surface.classList.toggle('inspecting',on);
+ if(on){hand=false;cursor()}
+ for(const p of panes){
+   p.frame.inert=on;
+   p.shield.replaceChildren();
+ }
+ refreshProbe();
+}
+inspectButton.onclick=()=>inspectMode(!inspecting);
+document.addEventListener('keydown',e=>{
+ if(inspecting&&e.key==='Escape'&&!document.querySelector('dialog[open]')){if(!transfer.cancelDraft())inspectMode(false);e.preventDefault()}
+});
+function mountShield(p){
+ const shield=p.shield=document.createElement('div');
+ shield.className='probe';
+ p.frame.inert=inspecting;
+ p.tile.append(shield);
+ function hit(e){
+   const b=shield.getBoundingClientRect();
+   return p.doc?.elementFromPoint((e.clientX-b.x)/scale,(e.clientY-b.y)/scale);
+ }
+ function pick(e,toggle){
+   if(transfer.isEditing()){if(toggle)transfer.warnEditing();return}
+   const el=hit(e);
+   if(!el)return;
+   pinned=toggle&&(!pinned||probe?.el!==el);
+   probe={p,el};
+   if(toggle){$('#probeDetails').open=false;$('#queue').hidden=$('#share').hidden=!pinned;transfer.pin()}
+   refreshProbe();
+ }
+ shield.onpointermove=e=>{if(!pinned&&!e.buttons)pick(e,false)};
+ shield.onpointerleave=()=>{if(!pinned){probe=null;refreshProbe()}};
+ shield.onpointerdown=e=>{e.preventDefault();e.stopPropagation()};
+ shield.onclick=e=>{e.stopPropagation();pick(e,true)};
+ shield.onwheel=e=>{
+   if(e.defaultPrevented)return;
+   e.preventDefault();
+   const unit=e.deltaMode===1?16:e.deltaMode===2?p.height:1;
+   let node=hit(e);
+   while(node&&node!==p.doc.scrollingElement){
+     if(/auto|scroll/.test(p.doc.defaultView.getComputedStyle(node).overflowY)&&node.scrollHeight>node.clientHeight)break;
+     node=node.parentElement;
+   }
+   node?.scrollBy(e.deltaX*unit,e.deltaY*unit);
+   if(!pinned)pick(e,false);
+ };
+}
+
+function mountResize(p,button){
+ const handle=p.handle=document.createElement('div');
+ handle.className='resize';handle.tabIndex=0;
+ handle.title='Ширина экрана '+p.id+' в CSS px · ← → · Shift ±10';
+ handle.setAttribute('role','slider');
+ handle.setAttribute('aria-label',handle.title);
+ handle.setAttribute('aria-valuemin','240');
+ handle.setAttribute('aria-valuemax','2560');
+ handle.setAttribute('aria-valuenow',p.width);
+ canvas.append(handle);
+ let drag;
+ function resize(value,anchor){
+   const width=Math.max(240,Math.min(2560,Math.round(value)));
+   if(width===p.width)return;
+   scenarios.revoke?.();
+   scenarios.cancel(p);
+   manual=scale;
+   p.width=p.frame.width=width;
+   p.frame.title=button.firstChild.data=width+' × '+p.height;
+   handle.setAttribute('aria-valuenow',width);
+   if(mode!=='all'&&mode!==type(p))mode='all';
+   if(p.issues.some(f=>f.id===selected))selected=null;
+   p.issues=[];p.viewport=p.measuredAt=p.documentWidth=undefined;
+   position();
+   // Packing can change rows. Keep the viewport origin fixed during drag.
+   if(anchor)move(anchor.x-p.box.bounds.x,anchor.y-p.box.bounds.y);
+   schedule(p);
+ }
+ function commit(){
+   renderList();paint(p);saveLayout();
+ }
+ handle.onpointerdown=e=>{
+   e.stopPropagation();
+   if(e.button!==0||drag||!e.isPrimary)return;
+   e.preventDefault();handle.focus({preventScroll:true});handle.setPointerCapture(e.pointerId);
+   drag={id:e.pointerId,start:e.clientX,width:p.width,scale,x:p.box.bounds.x+offsetX,y:p.box.bounds.y+offsetY};
+   surface.classList.add('resizing');
+ };
+ handle.onpointermove=e=>{
+   if(drag?.id===e.pointerId)resize(drag.width+(e.clientX-drag.start)/drag.scale,drag);
+ };
+ handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=e=>{
+   if(drag?.id!==e.pointerId)return;
+   const changed=p.width!==drag.width;
+   drag=null;surface.classList.remove('resizing');
+   if(changed)commit();
+ };
+ handle.onkeydown=e=>{
+   const step=e.shiftKey?10:1;
+   const value={ArrowLeft:p.width-step,ArrowRight:p.width+step,ArrowUp:p.width+step,ArrowDown:p.width-step,Home:240,End:2560}[e.key];
+   if(typeof value!=='number'||drag)return;
+   e.preventDefault();resize(value);
+   const edge=p.box.bounds.x+p.box.bounds.width+offsetX;
+   const limit=surface.clientWidth-14;
+   if(edge>limit||edge<4)move(offsetX+Math.min(limit,Math.max(4,edge))-edge,offsetY);
+   commit();
+ };
+}
+function mount(p,path){
+ scenarios.revoke?.();
+ Object.assign(p,{issues:[],revision:0,muted:new WeakMap(),state:'loading'});
+ const tile=p.tile=document.createElement('article');
+ tile.innerHTML='<button><b></b></button><small hidden>Страница недоступна или запрещён iframe</small><div class="mark" hidden></div>';
+ scenarios.mount(p);
+ p.error=tile.querySelector('small');p.mark=tile.querySelector('.mark');
+ p.badge=tile.querySelector('b');
+ const button=tile.querySelector('button');
+ p.title=button;
+ button.prepend(p.width+' × '+p.height);
+ button.title='Экран '+p.id+' · Shift + клик — мультивыбор · Двойной клик или Enter — на весь холст · Стрелки — переместить';
+ button.setAttribute('aria-keyshortcuts','Enter Shift+Space');
+ function select(multiple){
+   if(focus||comparing)return;
+   if(multiple){
+     if(!picked.delete(p))picked.add(p);
+   }else{picked.clear();picked.add(p)}
+   activate(p.id);position();
+ };
+ button.onclick=e=>{if(e.detail<=1)select(e.shiftKey||e.ctrlKey||e.metaKey)};
+ button.ondblclick=e=>{
+   if(!e.shiftKey&&!e.ctrlKey&&!e.metaKey)expand(p);
+ };
+ button.onkeydown=e=>{
+   if(e.code==='Space'&&e.shiftKey){e.preventDefault();if(!e.repeat)select(true);return}
+   if(e.key==='Enter'){e.preventDefault();if(!e.repeat)expand(p);return}
+   const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];
+   if(step&&!focus&&!comparing){
+     e.preventDefault();
+     for(const item of picked.has(p)?picked:[p])shiftPane(item,...step);
+     position();
+   }
+ };
+ const frame=p.frame=document.createElement('iframe');
+ frame.title=p.width+' × '+p.height;frame.width=p.width;frame.height=p.height;
+ frame.referrerPolicy='no-referrer';
+ frame.onload=()=>connect(p);
+ frame.src=path;tile.append(frame);mountShield(p);canvas.append(tile);mountResize(p,button);
+}
+for(const p of panes)mount(p,config.path);
+$('#all').onclick=grid;
+$('#issues').onclick=()=>inspector(aside.hidden||diagnostics.hidden);
+$('#close').onclick=()=>inspector(false);
+$('#reload').onclick=()=>{for(const p of panes)if(!p.tile.classList.contains('off')){
+ scenarios.cancel(p);
+ try{p.frame.contentWindow.location.reload()}catch{p.frame.src=config.path}
+}};
+const dialog=$('#consent');
+function toggle(value){stopMirror(panes);sync=value;lastAction=null;$('#sync').setAttribute('aria-pressed',String(sync));status();publish()}
+$('#sync').onclick=()=>{if(sync)toggle(false);else{$('#mirrorForms').checked=false;dialog.returnValue='';dialog.showModal()}};
+dialog.onclose=()=>{if(dialog.returnValue==='yes')toggle(true)};
+let surfaceFrame=0;
+new ResizeObserver(()=>{if(!surfaceFrame)surfaceFrame=requestAnimationFrame(()=>{surfaceFrame=0;position()})}).observe(surface);
+side(!media.matches);renderList();position();
+async function heartbeat(){
+ try{
+   const cmd=await (await fetch('heartbeat',{headers:config.tab?{'X-Scenario-Tab':config.tab}:{}})).json();
+   if(cmd.task)await scenarios.respond(cmd.task);
+   if(cmd.nonce)await transfer.respond(cmd.nonce);
+   if(cmd.seq>command){
+     command=cmd.seq;
+     for(const p of panes){
+       const f=p.issues.find(i=>i.id===cmd.findingId);
+       if(f){choose(p,f);break}
+     }
+   }
+ }catch{$('#status').textContent='Стенд отключён';$('#status').dataset.state='error'}
+}
+setInterval(heartbeat,1500);
+
+const toolbar=$('header');
+let toolbarFrame=0,toolbarHeight=0;
+new ResizeObserver(()=>{
+ if(toolbarFrame)return;
+ toolbarFrame=requestAnimationFrame(()=>{
+   toolbarFrame=0;const measured=toolbar.offsetHeight;
+   if(measured!==toolbarHeight){toolbarHeight=measured;document.documentElement.style.setProperty('--bar',measured+'px')}
+ });
+}).observe(toolbar);
+// A single tooltip for the whole toolbar. First hover is deliberate; once warm,
+// crossing to a neighbouring tool is immediate, including across small gaps.
+const tip=document.createElement('div');
+tip.id='toolTip';tip.className='ui-tooltip';tip.setAttribute('role','tooltip');tip.setAttribute('aria-hidden','true');document.body.append(tip);
+const TIP_DELAY=270,TIP_GRACE=150,TIP_EXIT=125;
+let owner=null,pendingOwner=null,source=null,openTimer=0,closeTimer=0,coolTimer=0,warm=false,keyboardInput=true;
+function describe(button,add){
+ if(!button)return;
+ const ids=new Set((button.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));
+ if(add)ids.add(tip.id);else ids.delete(tip.id);
+ if(ids.size)button.setAttribute('aria-describedby',[...ids].join(' '));else button.removeAttribute('aria-describedby');
+}
+function caption(button){
+ // Native title remains a fallback until the enhancement mounts. Never let a
+ // delayed browser-native tooltip compete with the shared custom tooltip.
+ if(button.title){button.dataset.tip=button.title;button.removeAttribute('title')}
+ return (button.dataset.tip||button.getAttribute('aria-label')||button.textContent).trim();
+}
+function placeTip(button){
+ const rect=button.getBoundingClientRect(),width=tip.offsetWidth,height=tip.offsetHeight,gutter=4,gap=6;
+ const left=Math.max(gutter,Math.min(innerWidth-width-gutter,rect.left+(rect.width-width)/2));
+ const above=rect.bottom+gap+height>innerHeight-gutter&&rect.top-gap-height>=gutter;
+ const top=Math.max(gutter,Math.min(innerHeight-height-gutter,above?rect.top-height-gap:rect.bottom+gap));
+ tip.style.left=left+'px';tip.style.top=top+'px';
+ const anchor=Math.max(0,Math.min(width,rect.left+rect.width/2-left));
+ tip.style.setProperty('--tooltip-origin',anchor+'px '+(above?'bottom':'top'));
+}
+function clearOpen(){clearTimeout(openTimer);openTimer=0;pendingOwner=null}
+function clearClose(){clearTimeout(closeTimer);closeTimer=0}
+function clearCool(){clearTimeout(coolTimer);coolTimer=0}
+function hideTip(immediate=false){
+ clearOpen();clearClose();clearCool();
+ const wasWarm=warm||tip.classList.contains('visible');
+ describe(owner,false);owner=null;source=null;
+ tip.toggleAttribute('data-instant',immediate);tip.classList.remove('visible');tip.setAttribute('aria-hidden','true');
+ warm=!immediate&&wasWarm;
+ if(warm){
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)warm=false;
+   else coolTimer=setTimeout(()=>{warm=false;coolTimer=0},TIP_EXIT);
+ }
+}
+function revealTip(button,instant,kind){
+ clearOpen();clearClose();clearCool();
+ const text=caption(button);
+ if(!text||button.hidden||button.disabled||!button.getClientRects().length){hideTip(true);return}
+ if(owner!==button)describe(owner,false);
+ owner=button;source=kind;warm=true;
+ tip.toggleAttribute('data-instant',instant);tip.textContent=text;placeTip(button);
+ describe(button,true);tip.setAttribute('aria-hidden','false');tip.classList.add('visible');
+}
+function showTip(button,kind){
+ caption(button);clearOpen();clearClose();
+ if(kind==='focus'||warm){revealTip(button,true,kind);return}
+ pendingOwner=button;
+ openTimer=setTimeout(()=>{if(pendingOwner===button)revealTip(button,false,kind)},TIP_DELAY);
+}
+function leaveTip(button,kind){
+ if(pendingOwner===button)clearOpen();
+ if(owner!==button||source!==kind)return;
+ clearClose();closeTimer=setTimeout(()=>hideTip(false),TIP_GRACE);
+}
+for(const button of toolbar.querySelectorAll('button')){
+ caption(button);
+ button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')showTip(button,'hover')});
+ button.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')leaveTip(button,'hover')});
+ button.addEventListener('focus',()=>{if(keyboardInput&&button.matches(':focus-visible'))showTip(button,'focus')});
+ button.addEventListener('blur',()=>leaveTip(button,'focus'));
+}
+// Going outside the toolbar fades immediately; only internal gaps get grace.
+toolbar.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&(source==='hover'||pendingOwner))hideTip(false)});
+toolbar.addEventListener('focusout',e=>{if(!toolbar.contains(e.relatedTarget)&&source==='focus')hideTip(false)});
+toolbar.addEventListener('click',()=>hideTip(true),{capture:true});
+document.addEventListener('pointerdown',()=>{keyboardInput=false;hideTip(true)},{capture:true});
+document.addEventListener('keydown',e=>{keyboardInput=true;if(e.key==='Escape')hideTip(true)},{capture:true});
+window.addEventListener('resize',()=>{if(owner)placeTip(owner)});
+window.addEventListener('blur',()=>hideTip(true));
+window.addEventListener('pagehide',()=>hideTip(true));
+window.addEventListener('popstate',()=>hideTip(true));
+window.addEventListener('hashchange',()=>hideTip(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hideTip(true)});

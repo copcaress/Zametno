@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zametno</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+  <link rel="stylesheet" href="/ui.css">
+  <!-- Kept self-contained so a running older local server can still launch a live board during upgrades. -->
+  <style>
+body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:var(--space-4)}
+.launcher{width:min(100%,360px);display:grid;gap:var(--space-5)}
+.launcher .brand{margin-bottom:var(--space-2)}
+.launcher h1{font-size:var(--text-xl);letter-spacing:-.02em}
+#openBoard{display:grid;gap:var(--space-3)}
+#notice{color:var(--warning);overflow-wrap:anywhere;font-size:var(--text-sm)}
+  </style>
+  <script type="module">
+const form=document.querySelector('#openBoard'),input=document.querySelector('#url');
+const button=document.querySelector('#board'),notice=document.querySelector('#notice');
+form.addEventListener('submit',async e=>{
+ e.preventDefault();if(!e.isTrusted||button.disabled)return;
+ notice.hidden=true;notice.textContent='';
+ try{
+   const value=input.value.trim();
+   const url=new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(value)?value:'http://'+value);
+   if(!['http:','https:'].includes(url.protocol)||!['127.0.0.1','localhost','[::1]'].includes(url.hostname)||url.username||url.password)
+     throw Error('Введите адрес локального проекта.');
+   button.disabled=true;button.textContent='Открываем…';
+   const response=await fetch('/api/boards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:url.href})});
+   const data=await response.json();if(!response.ok)throw Error(data.error||'Не удалось открыть стенд.');
+   location.assign(data.dashboard);
+ }catch(error){
+   notice.hidden=false;notice.textContent=error instanceof TypeError?'Проверьте адрес и убедитесь, что проект запущен.':error.message;
+   button.disabled=false;button.textContent='Открыть стенд';
+ }
+});
+  </script>
+</head>
+<body>
+  <main class="launcher">
+    <div class="brand"><img class="brand-mark" src="/zametno.png" width="32" height="32" alt=""><strong>Zametno</strong></div>
+    <h1>Открыть стенд</h1>
+    <form id="openBoard">
+      <label class="ui-field" for="url"><span class="ui-label">Адрес локального проекта</span>
+        <input id="url" class="ui-input" name="url" inputmode="url" autocomplete="off" spellcheck="false" required placeholder="http://localhost:3000">
+      </label>
+      <button id="board" class="ui-button" type="submit">Открыть стенд</button>
+    </form>
+    <p id="notice" role="status" hidden></p>
+  </main>
+</body>
+</html>

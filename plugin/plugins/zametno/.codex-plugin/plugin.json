@@ -1,0 +1,17 @@
+{
+  "name": "zametno",
+  "version": "0.8.0",
+  "description": "Live interactive local browser workspace and responsive QA with breakpoint discovery, real Chromium/WebKit renders, viewport inspection, axe accessibility and before/after findings and pixel diffs.",
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills",
+  "interface": {
+    "displayName": "Zametno",
+    "shortDescription": "Open live responsive browser panes",
+    "longDescription": "Open a live multi-device workspace for your current project; audit responsive layouts with real browsers, inspect elements at exact viewport widths, capture screenshots and compare fixes, and replay local interactions.",
+    "category": "Developer Tools",
+    "defaultPrompt": [
+      "Open Zametno for this project in live mode; start my dev server if necessary.",
+      "Audit this page on mobile and desktop in Chromium and WebKit."
+    ]
+  }
+}

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zametno · Live</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="live.css">
+  <script type="module" src="live.js"></script>
+</head>
+<body class="live-page">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 6v5h-5M20 11a8 8 0 1 0-2 7"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-sync" viewBox="0 0 24 24"><path d="M5 8h13l-3-3M19 16H6l3 3M5 8l3 3M19 16l-3-3"/></symbol>
+<symbol id="i-device" viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="13" rx="2"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><path d="M7 20h3"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+<symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11 1.5 1.5M19 5l-1.5 1.5m-11 11L5 19"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></symbol>
+<symbol id="i-rotate" viewBox="0 0 24 24"><rect x="8" y="5" width="8" height="14" rx="1.5" transform="rotate(-35 12 12)"/><path d="M4 13a8 8 0 0 1 5-9m-5 9-2-3m18 1a8 8 0 0 1-5 9m5-9 2 3"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h17"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+</defs></svg>
+<header class="live-header">
+  <div class="brand"><img class="brand-mark" src="zametno.png" width="28" height="28" alt=""><strong>Zametno</strong></div>
+  <span class="ui-separator header-separator" data-orientation="vertical" aria-hidden="true"></span>
+  <div class="project">
+    <h1 id="project">Открываем проект…</h1>
+    <p id="project-url"></p>
+  </div>
+  <nav class="head-actions" aria-label="Режим работы">
+    <a class="ui-button report-link" data-variant="ghost" data-size="sm" href="/" aria-label="Проверка адаптивности" title="Проверка адаптивности"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Проверка адаптивности</span></a>
+    <button class="ui-button" data-variant="ghost" data-size="sm" id="end" aria-label="Закрыть стенд" title="Закрыть стенд"><svg aria-hidden="true"><use href="#i-close"/></svg><span>Закрыть стенд</span></button>
+  </nav>
+</header>
+<div class="live-toolbar ui-toolbar" aria-label="Управление экранами">
+  <div class="ui-tabs mode" role="group" aria-label="Группа экранов">
+    <button class="ui-tab selected" data-mode="all" aria-pressed="true">Все</button>
+    <button class="ui-tab" data-mode="mobile" aria-pressed="false" title="Телефоны и планшеты"><svg aria-hidden="true"><use href="#i-phone"/></svg>Телефоны и планшеты</button>
+    <button class="ui-tab" data-mode="desktop" aria-pressed="false"><svg aria-hidden="true"><use href="#i-desktop"/></svg>Компьютеры</button>
+  </div>
+  <div class="toolbar-actions">
+    <div class="toolbar-group interaction-tools" role="group" aria-label="Действия с экранами">
+      <button class="ui-button" data-variant="ghost" data-size="icon-sm" id="reload-all" aria-label="Обновить экраны" title="Обновить экраны"><svg aria-hidden="true"><use href="#i-reload"/></svg></button>
+      <button class="ui-switch" id="sync" aria-pressed="false" title="Повторять совпадающие клики, ввод и прокрутку на всех открытых экранах, в том числе скрытых" aria-describedby="sync-caution"><span class="ui-switch-track" aria-hidden="true"></span><span>Синхронизация</span></button>
+    </div>
+    <span class="ui-separator toolbar-separator" data-orientation="vertical" aria-hidden="true"></span>
+    <div class="toolbar-group zoom-tools" role="group" aria-label="Масштаб отображения">
+      <label class="scale" for="zoom"><span>Масштаб</span><input class="ui-slider" type="range" min="25" max="100" step="5" value="65" id="zoom"><output id="zoom-value" for="zoom">65%</output></label>
+      <button class="ui-button" data-variant="outline" data-size="sm" id="fit" title="Вписать экраны в рабочую область">Вписать</button>
+    </div>
+    <button class="ui-button" data-size="sm" id="catalog-toggle" aria-expanded="false" aria-controls="catalog"><svg aria-hidden="true"><use href="#i-plus"/></svg>Добавить экран</button>
+  </div>
+</div>
+<div class="live-status">
+  <span id="status" role="status">Открываем экраны…</span>
+  <span id="coverage" class="coverage"></span>
+  <p id="sync-caution" class="sync-caution">Клики, ввод и прокрутка могут повториться на всех экранах, в том числе скрытых. Это может отправить несколько запросов и сохранить изменения. Используйте тестовые данные.</p>
+</div>
+<main class="live-workspace">
+  <aside class="device-panel ui-panel" id="catalog" hidden aria-labelledby="catalog-title">
+    <div class="panel-top"><div><h2 id="catalog-title">Устройства</h2><p id="dataset-meta"></p></div><button class="ui-button" data-variant="ghost" data-size="icon-sm" id="close-catalog" aria-label="Закрыть каталог" title="Закрыть каталог"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="ui-tabs dataset-tabs" role="group" aria-label="Источник данных"><button class="ui-tab" id="builtin-data" aria-pressed="true">Готовые размеры</button><button class="ui-tab" id="custom-data" aria-pressed="false">Свои данные</button></div>
+    <div id="device-list" class="device-list"></div>
+    <div class="catalog-foot">
+      <button class="ui-button" data-variant="outline" id="import-button"><svg aria-hidden="true"><use href="#i-download"/></svg>Импортировать CSV или JSON</button>
+      <input id="import-file" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+      <p class="import-status" id="import-status" role="status"></p>
+      <details class="dataset-details"><summary>О данных</summary><p id="dataset-note" class="catalog-note"></p><a class="ui-link" href="https://gs.statcounter.com/screen-resolution-stats/mobile/worldwide/2026" target="_blank" rel="noopener noreferrer">StatCounter ↗</a><a class="ui-link" id="template-link" download="devices-example.csv">Шаблон CSV</a></details>
+    </div>
+  </aside>
+  <section id="panes" class="live-canvas" aria-label="Живые экраны">
+    <div class="ui-empty live-empty" id="empty-state"><svg aria-hidden="true"><use href="#i-device"/></svg><h2 id="empty-title">Нет экранов</h2><p id="empty-note">Откройте проект или выберите другую группу экранов.</p><button class="ui-button" id="add"><svg aria-hidden="true"><use href="#i-plus"/></svg>Добавить экран</button></div>
+  </section>
+  <aside class="live-inspector ui-panel" id="inspector" hidden aria-labelledby="inspector-title">
+    <div class="panel-top"><h2 id="inspector-title">Замечания вёрстки</h2><button class="ui-button" data-variant="ghost" data-size="icon-sm" id="close-inspector" aria-label="Закрыть инспектор" title="Закрыть инспектор"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div id="findings"></div>
+  </aside>
+</main>
+<template id="tile">
+  <article class="live-tile">
+    <div class="tile-chrome">
+      <div class="tile-top">
+        <div class="tile-title"><span class="live-indicator" role="img" aria-label="Экран открывается"></span><strong></strong><span class="resolution"></span></div>
+        <button class="ui-button remove" data-variant="ghost" data-size="icon-sm" aria-label="Удалить экран" title="Удалить экран"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="tile-options">
+        <label class="select-wrap"><select class="ui-select engine" data-size="sm" aria-label="Движок"><option value="chromium">Chromium</option><option value="webkit">WebKit</option></select></label>
+        <div class="ui-button-group icon-group" role="group" aria-label="Действия с экраном">
+          <button class="ui-button theme" data-variant="ghost" data-size="icon-sm" aria-label="Переключить тему" title="Переключить тему"><svg aria-hidden="true"><use href="#i-sun"/></svg></button>
+          <button class="ui-button rotate" data-variant="ghost" data-size="icon-sm" aria-label="Повернуть экран" title="Повернуть экран"><svg aria-hidden="true"><use href="#i-rotate"/></svg></button>
+          <button class="ui-button back" data-variant="ghost" data-size="icon-sm" aria-label="Назад" title="Назад"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+          <button class="ui-button reload" data-variant="ghost" data-size="icon-sm" aria-label="Обновить экран" title="Обновить экран"><svg aria-hidden="true"><use href="#i-reload"/></svg></button>
+          <button class="ui-button inspect" data-variant="ghost" data-size="icon-sm" aria-label="Проверить экран" title="Проверить экран"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
+        </div>
+      </div>
+      <form class="size-controls" aria-label="Размер экрана">
+        <div class="dimensions"><label><span>Ширина</span><input class="ui-input width" data-size="sm" aria-label="Ширина" type="number" min="240" max="2560"></label><span aria-hidden="true">×</span><label><span>Высота</span><input class="ui-input height" data-size="sm" aria-label="Высота" type="number" min="320" max="2160"></label></div>
+        <button class="ui-button small-apply" data-variant="outline" data-size="icon-sm" type="submit" aria-label="Применить размеры" title="Применить размеры"><svg aria-hidden="true"><use href="#i-check"/></svg></button>
+      </form>
+    </div>
+    <div class="screen" tabindex="0" role="application" aria-label="Интерактивная страница"><img draggable="false" alt="" hidden><div class="screen-state">Загрузка…</div></div>
+    <span class="tile-url"></span>
+  </article>
+</template>
+</body>
+</html>

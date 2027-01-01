@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "zametno": {
+      "command": "/bin/bash",
+      "args": ["-c", "exec \"$HOME/.local/share/zametno/node\" \"$HOME/.local/share/zametno/runtime/mcp.mjs\""],
+      "startup_timeout_sec": 20,
+      "tool_timeout_sec": 90
+    }
+  }
+}
