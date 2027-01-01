@@ -2,15 +2,15 @@
   <img src="docs/assets/zametno.png" width="96" alt="Zametno logo">
   <h1>Zametno</h1>
   <p><strong>See how your app behaves on phones, tablets and desktops — in one live workspace.</strong></p>
-  <p><a href="https://github.com/copcaress/Zametno/releases/tag/v0.9.0-rc.2">Download public RC2 (macOS arm64)</a> · <a href="README.ru.md">Русский</a></p>
-  <p><img alt="Node.js 22+" src="https://img.shields.io/badge/Node.js-22%2B-43853d?style=flat-square"> <img alt="Local MCP" src="https://img.shields.io/badge/MCP-local-475569?style=flat-square"> <img alt="Main RC3 candidate" src="https://img.shields.io/badge/main-0.9.0--rc.3-0f766e?style=flat-square"></p>
+  <p><a href="https://github.com/copcaress/Zametno/releases"><strong>Download Zametno</strong></a> · <a href="README.ru.md">Русский</a></p>
+  <p><img alt="Node.js 22+" src="https://img.shields.io/badge/Node.js-22%2B-43853d?style=flat-square"> <img alt="Local MCP" src="https://img.shields.io/badge/MCP-local-475569?style=flat-square"></p>
 </div>
 
 Zametno is a local responsive-design workspace for developers and their coding agents. Open your running web app, interact with live viewports and turn layout or design problems into actionable evidence. No hosted account is required.
 
 ![Zametno live responsive workspace](docs/assets/readme-board.png)
 
-*Example: the “Я считаю” budget app on two phones, a tablet and a desktop, using fictional data.*
+*One project on phones, a tablet and a desktop.*
 
 ## What you can do
 
@@ -36,7 +36,7 @@ Use the pointer (`V`) to interact, hold Space to pan, and press Esc to exit a se
 
 **With a coding agent:** use a trusted installation bundle, verify its SHA-256 manifest, and approve the installation and client registration. Open a new project chat and ask **“Launch Zametno”**. The agent should use the existing or explicitly approved local development server, open the exact dashboard URL returned by MCP and verify how many screens are ready.
 
-**From source:** Node.js 22+ is required. In a separate checkout:
+**From source:** macOS (Apple Silicon and Intel), Windows x64 and Linux x64. Requires Node.js 22+. In a separate checkout:
 
 ```sh
 git clone https://github.com/copcaress/Zametno.git
@@ -45,19 +45,17 @@ npm ci
 npm start
 ```
 
-Open [127.0.0.1:53780](http://127.0.0.1:53780/) and enter the URL of your running local app, or click **Open demo** to try the included «Я считаю» (I Count) budget app using fictional data. The demo bundles the publicly released 1.5.14 web client on its own loopback origin. Use `npm run session -- start` and `npm run session -- stop` for a managed background session. To register the local developer installation with Codex, run `npm run setup:mcp` with the Codex CLI installed. Install `chromium` and `webkit` with `npx playwright install chromium webkit` for standalone audits; the live board works without them.
+Open [127.0.0.1:53780](http://127.0.0.1:53780/) and enter the URL of your running local app, or click **Open demo** to try the interface with example data. Use `npm run session -- start` and `npm run session -- stop` for a managed background session. To register the local developer installation with Codex, run `npm run setup:mcp` with the Codex CLI installed. Install `chromium` and `webkit` with `npx playwright install chromium webkit` for standalone audits; the live board works without them.
 
 ## Local and permission-based
 
 The live board is loopback-only. Sync is opt-in and may repeat actions on hidden screens; use test data, not real secrets or production records. Normal forms are submitted once; repeating client-side forms is a separate advanced option. Scenarios require their own reviewed approval. The current-element and saved-defect MCP transfers are separate; permissions are short-lived and revocable. Masked diagrams and permitted measurements are shared instead of raw page contents by default. Local browser profiles are not physical phones, and headless WebKit is not physical Safari. The automated checks do not replace manual review of design or behavior.
 
-## Release status and documentation
-
-`main` contains the **0.9.0-rc.3 source candidate** with the new interface. The downloadable public package is still [RC2 (macOS arm64)](https://github.com/copcaress/Zametno/releases/tag/v0.9.0-rc.2); the older [0.8.0 package](https://github.com/copcaress/Zametno/releases/tag/v0.8.0) is also available. This is not a new binary release or a claim that every OS/client combination has passed acceptance.
+## Documentation
 
 - [Agent-first setup and testing](docs/agent-first-test.ru.md) · [Bundle verification, doctor and removal](docs/agent01-install.ru.md)
 - [MCP clients](docs/mcp-clients.ru.md) · [MCP contract](docs/mcp-contract.md)
 - [Platform launch and support matrix](docs/platform.ru.md) · [Acceptance status](docs/support-matrix.md)
 - [Scenario testing](docs/scenarios.ru.md) · [Browser measurement methodology](docs/browser-results.ru.md)
 
-Run `npm test` for local synthetic regression tests. All screenshots above show the disposable demo, not real user data. See [demo provenance and limitations](docs/budget-demo.md).
+[Releases](https://github.com/copcaress/Zametno/releases) · [About the demo](docs/budget-demo.md)
