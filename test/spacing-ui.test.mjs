@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {chromium,webkit} from 'playwright';
 import {createBoard,closeBoard} from '../boards.mjs';
-const before=process.env.ZAM_SPACING_BEFORE==='1',phase=before?'before':'after';
+const before=process.env.ZAM_SPACING_BEFORE==='1',phase=before?'before':'after',short=process.env.ZAM_SPACING_SHORT==='1';
 for(const engine of before?[chromium]:[chromium,webkit])test(engine.name()+` spacing and sync button ${phase}`,{timeout:60000},async t=>{
  const fixture=createServer((_,res)=>{
   res.setHeader('content-type','text/html');
@@ -13,11 +13,11 @@ for(const engine of before?[chromium]:[chromium,webkit])test(engine.name()+` spa
  fixture.listen(0,'127.0.0.1');await once(fixture,'listening');t.after(()=>fixture.close());
  const board=await createBoard({project:'Spacing fixture',url:'http://127.0.0.1:'+fixture.address().port,count:2});t.after(()=>closeBoard(board.id));
  const browser=await engine.launch();t.after(()=>browser.close());
- for(const width of [1440,390,320]){
-  const mobile=width<400,page=await browser.newPage({viewport:{width,height:mobile?844:900},hasTouch:mobile,isMobile:mobile,reducedMotion:'reduce'});
+ for(const width of short?[320]:[1440,390,320]){
+  const mobile=width<400,height=short?568:mobile?844:900,page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,reducedMotion:'reduce'});
   page.setDefaultTimeout(5000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(board.dashboard);await page.waitForFunction(()=>document.querySelectorAll('article.ready').length===2);
-  const snap=async(name)=>page.screenshot({path:`/tmp/zametno-spacing-${phase}-${engine.name()}-${width}-${name}.png`});
+  const snap=async(name)=>page.screenshot({path:`/tmp/zametno-spacing-${phase}-${engine.name()}-${width}${short?'x568':''}-${name}.png`});
   if(await page.locator('#boardTour').isVisible()){await snap('tour');await page.locator('#tourSkip').click()}
   await snap('overview');
   await page.click('#brandMenuToggle');await page.locator('#brandMenuItems').waitFor();await snap('menu');await page.keyboard.press('Escape');
@@ -48,9 +48,11 @@ for(const engine of before?[chromium]:[chromium,webkit])test(engine.name()+` spa
     assert(!overlap(a,b),'comparison does not intercept inspector');assert(!overlap(a,dock)&&!overlap(b,dock),'paired tool cards leave dock reachable');
     if(await page.locator('#collapsedPanel').isVisible()){const chip=await page.locator('#collapsedPanel').boundingBox();assert(!overlap(a,chip)&&!overlap(b,chip),'collapsed screen switcher remains reachable')}
    };
-   await clear();await page.locator('#sidebar').tap();await clear();await page.locator('#sidebar').tap();await clear();
+   await clear();await page.locator('#sidebar').tap();await clear();
    for(const selector of ['#queue','#verify','#share','#forget'])assert((await page.locator(selector).boundingBox()).height>=44,selector+' preserves touch size');
-  }await page.click('#forget');
+   if(short){await snap('comparison-drawer');await page.click('#forget');assert(!(await page.locator('#comparison').isVisible()));await page.locator('#sidebar').tap()}
+   else{await page.locator('#sidebar').tap();await clear()}
+  }if(!short)await page.click('#forget');
   await page.click('#share');await page.locator('#package').waitFor();await snap('package');await page.keyboard.press('Escape');
   await page.click('#queue');await page.locator('#defectNote').waitFor();await snap('composer');await page.keyboard.press('Escape');await page.keyboard.press('Escape');
   await page.click('#basket');await page.locator('#basketDialog').waitFor();await snap('basket');await page.keyboard.press('Escape');
