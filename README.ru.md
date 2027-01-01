@@ -2,30 +2,30 @@
   <img src="docs/assets/zametno.png" width="128" alt="Zametno">
   <h1>Zametno</h1>
   <p><strong>Проверяйте адаптивную вёрстку на 15 живых экранах одновременно.</strong></p>
-  <p><a href="https://github.com/copcaress/Zametno/releases/download/v0.8.0/Zametno-macOS.zip"><strong>Скачать для macOS</strong></a> · <a href="README.md">English</a></p>
+  <p><a href="https://github.com/copcaress/Zametno/releases/download/v0.8.0/Zametno-macOS.zip"><strong>Предыдущая 0.8.0 для macOS</strong></a> · <a href="README.md">English</a></p>
   <p>
     <img alt="macOS" src="https://img.shields.io/badge/macOS-111827?style=flat-square">
     <img alt="Node.js-22%2B" src="https://img.shields.io/badge/Node.js-22%2B-43853d?style=flat-square">
     <img alt="Codex-MCP" src="https://img.shields.io/badge/Codex-MCP-475569?style=flat-square">
-    <img alt="Release-0.8.0" src="https://img.shields.io/badge/Release-0.8.0-0f766e?style=flat-square">
+    <img alt="Candidate-0.9.0--rc.1" src="https://img.shields.io/badge/Candidate-0.9.0--rc.1-0f766e?style=flat-square">
   </p>
 </div>
 
 Zametno — локальный стенд для проверки сайтов. Сравните страницы на ширинах телефона, планшета и компьютера, повторите действие во всех окнах и передайте измерения агенту Codex через MCP.
 
-## Первый запуск
+## Установка через агента (кандидат 0.9.0-rc.1)
 
-1. Установите [Node.js](https://nodejs.org/en/download) версии 22 или выше. Скачайте ZIP по ссылке выше и распакуйте его.
-2. Откройте Терминал. Введите `cd ` с пробелом, перетащите папку Zametno из Finder в окно и нажмите Enter.
-3. Выполните `npm ci`. Когда установка закончится, выполните `npm start`. Оставьте окно открытым.
-4. Откройте [стенд](http://127.0.0.1:53780/). Вставьте `http://127.0.0.1:53780/demo.html` и нажмите кнопку «Открыть стенд» под полем. Для своего сайта используйте адрес его локального сервера.
-5. Чтобы остановить сервер, нажмите Ctrl+C в Терминале.
+Откройте проект в Codex, передайте агенту доверенный пакет Zametno и SHA-256 его манифеста. После вашего согласия установщик добавит собственную среду Node и зарегистрирует плагин. Откройте новый чат в проекте и напишите **«Запусти Zametno»**. Агент найдёт локальное приложение, проверит dev-сервер и откроет живую доску, сообщив фактическое число загрузившихся экранов.
 
-Поддерживается macOS. Windows и Linux пока не поддерживаются. Для работы в браузере Codex не требуется.
+- [Установка, doctor, обновление и удаление](docs/agent01-install.ru.md)
+- [Claude Code, Copilot, Cursor и другие MCP-клиенты](docs/mcp-clients.ru.md) · [Контракт MCP](docs/mcp-contract.md)
+- [Автономный запуск и платформы](docs/platform.ru.md) · [Матрица приёмки](docs/support-matrix.ru.md)
 
-## Подключение Codex
+Это кандидат, не опубликованный кроссплатформенный релиз. Apple Silicon: пакет, реальный Codex CLI и браузерные тесты подтверждены. GUI каждого клиента, Intel Mac и остальные ОС проверяются отдельно. Без Chromium или WebKit обычная живая доска остаётся доступной. Запуск сценариев и передача доказательств требуют отдельных согласий.
 
-С установленным Codex CLI выполните в папке Zametno `npm run setup:mcp`. Команда регистрирует локальный плагин и обновляет ссылки в `~/.local/share/zametno`. Откройте новый чат в проекте и напишите «Запусти Zametno». Для классических проверок установите движки через `npx playwright install chromium webkit`.
+### Разработка из исходников
+
+Установите Node.js 22+, выполните `npm ci` и `npm start`. Сервер доступен на [127.0.0.1:53780](http://127.0.0.1:53780/). Для фонового запуска: `npm run session -- start`, для остановки: `npm run session -- stop`. `npm run setup:mcp` устанавливает локальную версию разработчика, а не пакет для распространения. Для аудитов: `npx playwright install chromium webkit` после согласия пользователя.
 
 [Оригинал логотипа · PNG, 1024 × 1024](docs/assets/zametno.png)
 

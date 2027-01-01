@@ -1,13 +1,19 @@
 {
   "name": "zametno",
-  "version": "0.8.0",
+  "version": "0.9.0-rc.1",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test --test-concurrency=1 \"test/*.test.mjs\"",
     "setup:mcp": "node scripts/setup-mcp.mjs",
-    "bench:browser": "node scripts/bench-browser.mjs"
+    "bench:browser": "node scripts/bench-browser.mjs",
+    "doctor": "node scripts/installer.mjs doctor --json",
+    "build:bundle": "node scripts/build-bundle.mjs",
+    "setup:client": "node scripts/client-registration.mjs",
+    "session": "node scripts/session.mjs",
+    "accept:platform": "node scripts/accept-platform.mjs",
+    "accept:install": "node scripts/accept-install.mjs"
   },
   "dependencies": {
     "@axe-core/playwright": "4.14.1",
