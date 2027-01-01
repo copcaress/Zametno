@@ -152,6 +152,7 @@ for(const engine of [chromium,webkit])test('MCP-01 '+engine.name(),{timeout:6000
   await sleep(600);
   const state=await call('get_live_state',{id:board.id});
   assert.ok(state.structuredContent.panes[0].issues.length);
+  assert.equal(state.structuredContent.dashboard,board.dashboard);
   assert.ok(!JSON.stringify(state).includes('SECRET'),'sensitive state visible before consent');
   const read=()=>call('take_live_selection',{id:board.id});
   const denied=async()=>assert.equal((await read()).isError,true);

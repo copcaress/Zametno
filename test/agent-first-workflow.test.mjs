@@ -86,7 +86,9 @@ server.listen(0,'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address()
   const board=await json('open_live_workspace',{url,project:proposal.project,count:15,open:false});
   assert.match(board.id,/^[a-f0-9]{16}$/);
   assert.equal(board.panes.length,15);
-  assert.equal(summarizeBoard(await json('get_live_state',{id:board.id}),board.id).status,'unconfirmed');
+  const unopened=await json('get_live_state',{id:board.id});
+  assert.equal(summarizeBoard(unopened,board.id).status,'unconfirmed');
+  assert.equal(unopened.dashboard,board.dashboard,'recover dashboard from status, not from main API');
   // No independently configured scenario policy; manual board must still open.
   const visible={op:'visible',target:'sample',timeoutMs:1000};
   const refused=await call('prepare_scenarios',{id:board.id,raw:JSON.stringify({version:1,project:proposal.project,origin:new URL(url).origin,scenarios:[{id:'sample',name:'Sample',prepare:null,initial:visible,steps:[visible],final:visible}]})});
@@ -94,7 +96,7 @@ server.listen(0,'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address()
   browser=await engine.launch();
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
   page.setDefaultTimeout(15000);
-  await page.goto(board.dashboard);
+  await page.goto(unopened.dashboard);
   const snapshot=()=>json('get_live_state',{id:board.id});
   const allReady=async()=>{
    const state=await snapshot(),count=summarizeBoard(state,board.id);

@@ -67,18 +67,18 @@ test('two installed-format clients use one real server; separate projects, error
     a=await connect(specs[0],env,'copilot-format');b=await connect(specs[1],env,'cursor-format');
     assert.deepEqual((await a.listTools()).tools.map(x=>x.name).sort(),expected);assert.deepEqual((await b.listTools()).tools.map(x=>x.name).sort(),expected);
     assert.equal(a.getServerVersion().version,version);assert.match(a.getInstructions(),/explicit user consent/);
-    const one=data(await call(a,'open_live_workspace',{url:origin(project),project:'one',count:15,open:false}));
+    const openedOne=await call(a,'open_live_workspace',{url:origin(project),project:'one',count:15,open:false});const one=data(openedOne);
     const two=data(await call(b,'open_live_workspace',{url:origin(project),project:'two',count:4,open:false}));
     assert.equal(one.panes.length,15);assert.equal(two.panes.length,4);assert.notEqual(one.id,two.id);assert.notEqual(new URL(one.dashboard).origin,new URL(two.dashboard).origin);
-    const status=await call(a,'get_live_state',{id:one.id});assert.deepEqual(status.structuredContent,data(status));assert.equal(data(status).connected,false);assert.equal(data(status).panes.filter(p=>p.state==='ready').length,0);
+    const status=await call(a,'get_live_state',{id:one.id});assert.equal(data(status).dashboard,one.dashboard,'recover exact dynamic board URL from status even before browser connects');assert.deepEqual(openedOne.structuredContent,one);assert.equal(Object.keys(one)[1],'dashboard');assert.notEqual(new URL(one.dashboard).origin,url,'board port is not control port');assert.deepEqual(status.structuredContent,data(status));assert.equal(data(status).connected,false);assert.equal(data(status).panes.filter(p=>p.state==='ready').length,0);
     assert.equal((await call(a,'get_live_state',{id:'f'.repeat(16)})).isError,true);
     assert.equal((await call(b,'get_live_state',{id:'not-a-valid-id'})).isError,true);
     assert.equal((await call(a,'take_live_selection',{id:one.id})).isError,true);
     await a.close();a=null;
     // Removing one integration doesn't terminate or alter the other.
     await unregisterClient({client:'copilot',home,apply:true});
-    assert.equal(data(await call(b,'get_live_state',{id:two.id})).id,two.id);
-    reconnected=await connect(specs[1],env,'cursor-format-reconnected');assert.equal(data(await call(reconnected,'get_live_state',{id:one.id})).id,one.id);
+    const other=data(await call(b,'get_live_state',{id:two.id}));assert.equal(other.id,two.id);assert.equal(other.dashboard,two.dashboard);assert.notEqual(other.dashboard,one.dashboard);
+    reconnected=await connect(specs[1],env,'cursor-format-reconnected');const reopened=data(await call(reconnected,'get_live_state',{id:one.id,paneId:1}));assert.equal(reopened.id,one.id);assert.equal(reopened.dashboard,one.dashboard);assert.equal(reopened.panes.length,1);
     for(const id of [one.id,two.id])assert.ok((await fetch(url+'/api/boards/'+id+'/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'close-workspace'})})).ok);
   }finally{for(const client of [a,b,reconnected])await client?.close();await stopChild(server);await new Promise(r=>project.close(r));await rm(home,{recursive:true,force:true});}
 });

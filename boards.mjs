@@ -32,10 +32,13 @@ export function boardScenarios(id,permissions){
    b.scenarioLoad=store.load;
  }};
 }
+function dashboardURL(b){return b.origin+b.prefix+'board.html'}
 export function boardState(id){
  const b=get(id);
+ // The browser board has its own ephemeral origin, not the control API port.
+ // Recover the same server-owned link even before the browser connects.
  return {id,project:b.project,updated:b.updated,connected:!!b.updated&&Date.now()-b.heartbeat<30000,
-   ...(b.state||{panes:b.panes,selected:null})};
+   ...(b.state||{panes:b.panes,selected:null}),dashboard:dashboardURL(b)};
 }
 export function reveal(id,findingId){
  const b=get(id);
@@ -240,5 +243,5 @@ export async function createBoard({url,project,count=15},resume){
  b.host='127.0.0.1:'+server.address().port;
  b.origin='http://'+b.host;
  boards.set(id,b);
- return {id,hostMode:'browser',project:b.project,panes:b.panes,dashboard:b.origin+b.prefix+'board.html'};
+ return {id,hostMode:'browser',project:b.project,panes:b.panes,dashboard:dashboardURL(b)};
 }
