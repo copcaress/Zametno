@@ -1,0 +1,76 @@
+name: Platform acceptance (synthetic projects)
+
+# Manual release gate or an ordinary PR. No publishing or production deploy.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: platform-acceptance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  acceptance:
+    name: ${{ matrix.runner }} / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: windows-2025
+            arch: x64
+    env:
+      CI: 'true'
+      PLAYWRIGHT_BROWSERS_PATH: '${{ runner.temp }}/zametno-browsers'
+      XDG_STATE_HOME: '${{ runner.temp }}/zametno-state'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: '22.24.0'
+          architecture: '${{ matrix.arch }}'
+          package-manager-cache: false
+      - name: Confirm actual architecture and version
+        run: node -e "if(process.arch !== '${{ matrix.arch }}' || process.version !== 'v22.24.0') process.exit(1); console.log(process.platform,process.arch,process.version)"
+      - name: Clean dependency installation
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium and WebKit (Ubuntu system dependencies)
+        if: runner.os == 'Linux'
+        run: npx --no-install playwright install --with-deps chromium webkit
+      - name: Install Chromium and WebKit (macOS, Windows)
+        if: runner.os != 'Linux'
+        run: npx --no-install playwright install chromium webkit
+      - name: Source lifecycle, stdio and actual browser frames
+        run: node scripts/accept-platform.mjs --output platform-source.json
+      - name: Verified packaged install, reinstall, doctor and uninstall
+        if: runner.os != 'Windows'
+        run: node scripts/accept-install.mjs --download --output platform-install.json --core-output platform-installed-core.json
+      - name: Mark Windows package lifecycle as not verified
+        if: runner.os == 'Windows'
+        # Currently no signed/verified Windows archive builder; emits explicit
+        # unverified result rather than conflating npm ci with packaged install.
+        run: node scripts/accept-install.mjs --output platform-install.json
+      - name: Regression suite (serial, fixture projects only)
+        if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 "test/*.test.mjs"
+      - name: Save synthetic acceptance summaries
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: platform-${{ matrix.runner }}-${{ matrix.arch }}
+          path: |
+            platform-source.json
+            platform-install.json
+            platform-installed-core.json
+          if-no-files-found: warn
+          retention-days: 7
