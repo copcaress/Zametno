@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <script src="/demo-offline.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <script src="/app/settings-route.js"></script>
+    <style>@view-transition { navigation: auto; }</style>
+    <meta name="theme-color" content="#141414">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="icon" type="image/png" sizes="96x96" href="/logo/logo 96x96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/logo/logo 192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/logo/logo 512x512.png">
+    <link rel="apple-touch-icon" href="/logo/logo 192x192.png">
+    <title>Чат | Я считаю</title>
+    <!-- Предзагрузка history.html и history-detail.html для плавных переходов -->
+    <link  rel="prefetch" href="history.html" as="document">
+    <link  rel="prefetch" href="history-detail.html" as="document">
+  <script type="module" src="/demo-seed.js"></script>
+  <link rel="modulepreload" crossorigin href="/app/db.js">
+  <link rel="modulepreload" crossorigin href="/app/service.js">
+  <link rel="modulepreload" crossorigin href="/app/repository.js">
+  <link rel="modulepreload" crossorigin href="/app/haptics.js">
+  <link rel="modulepreload" crossorigin href="/app/backup-sheet-content.js">
+  <link rel="modulepreload" crossorigin href="/app/sheet-motion.js">
+  <link rel="modulepreload" crossorigin href="/app/sheet.js">
+  <link rel="modulepreload" crossorigin href="/app/number-motion.js">
+  <link rel="modulepreload" crossorigin href="/app/calendar-title-motion.js">
+  <link rel="modulepreload" crossorigin href="/app/emoji.js">
+  <link rel="modulepreload" crossorigin href="/app/service2.js">
+  <link rel="modulepreload" crossorigin href="/app/file-transfer.js">
+  <link rel="modulepreload" crossorigin href="/app/rolldown-runtime.js">
+  <link rel="modulepreload" crossorigin href="/app/summary2.js">
+  <link rel="stylesheet" crossorigin href="/app/motion4.css">
+  <link rel="stylesheet" crossorigin href="/app/motion9.css">
+  <link rel="stylesheet" crossorigin href="/app/motion12.css">
+  <link rel="stylesheet" crossorigin href="/app/motion13.css">
+  <link rel="stylesheet" crossorigin href="/app/motion.css">
+  <link rel="stylesheet" crossorigin href="/app/motion6.css">
+  <link rel="stylesheet" crossorigin href="/app/motion7.css">
+  <link rel="stylesheet" crossorigin href="/app/motion8.css">
+  <link rel="stylesheet" crossorigin href="/app/motion10.css">
+  <link rel="stylesheet" crossorigin href="/app/motion11.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Область чата: хедер поверх, сообщения, инпут поверх (для backdrop-blur) -->
+        <div class="chat-main">
+            <div class="ledger-bar desktop-only">
+                <h1><img src="/logo/logo 96x96.png" width="36" height="36" alt="">Я считаю</h1>
+                <nav class="ledger-nav" aria-label="Разделы">
+                    <span aria-current="page">Чат</span>
+                    <a href="/history.html" id="ledgerHistoryLink">История и итоги</a>
+                </nav>
+                <span id="ledgerPeriod"></span>
+            </div>
+            <div class="ledger-tools desktop-only">
+                <h2>Чат</h2>
+                <div role="group" aria-label="Фильтр операций">
+                    <button type="button" data-ledger-filter="all" aria-pressed="true">Все</button>
+                    <button type="button" data-ledger-filter="expense" aria-pressed="false">Расходы</button>
+                    <button type="button" data-ledger-filter="income" aria-pressed="false">Доходы</button>
+                </div>
+            </div>
+            <div class="header main-glass-surface">
+                <div class="balance-info">
+                    <span class="desktop-only balance-label">Дневной лимит</span>
+                    <div class="balance-today">—</div>
+                    <div class="balance-tomorrow">—</div>
+                </div>
+                <div class="period-total desktop-only"><span>Остаток на период</span><strong id="periodBalance">—</strong></div>
+                <button class="settings-button" aria-label="Настройки" type="button">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M10.8255 22C10.3755 22 9.98797 21.85 9.66297 21.55C9.33797 21.25 9.14214 20.8833 9.07547 20.45L8.85047 18.8C8.6338 18.7167 8.42964 18.6167 8.23797 18.5C8.0463 18.3833 7.8588 18.2583 7.67547 18.125L6.12547 18.775C5.7088 18.9583 5.29214 18.975 4.87547 18.825C4.4588 18.675 4.1338 18.4083 3.90047 18.025L2.72547 15.975C2.49214 15.5917 2.42547 15.1833 2.52547 14.75C2.62547 14.3167 2.85047 13.9583 3.20047 13.675L4.52547 12.675C4.5088 12.5583 4.50047 12.4458 4.50047 12.3375V11.6625C4.50047 11.5542 4.5088 11.4417 4.52547 11.325L3.20047 10.325C2.85047 10.0417 2.62547 9.68333 2.52547 9.25C2.42547 8.81667 2.49214 8.40833 2.72547 8.025L3.90047 5.975C4.1338 5.59167 4.4588 5.325 4.87547 5.175C5.29214 5.025 5.7088 5.04167 6.12547 5.225L7.67547 5.875C7.8588 5.74167 8.05047 5.61667 8.25047 5.5C8.45047 5.38333 8.65047 5.28333 8.85047 5.2L9.07547 3.55C9.14214 3.11667 9.33797 2.75 9.66297 2.45C9.98797 2.15 10.3755 2 10.8255 2H13.1755C13.6255 2 14.013 2.15 14.338 2.45C14.663 2.75 14.8588 3.11667 14.9255 3.55L15.1505 5.2C15.3671 5.28333 15.5713 5.38333 15.763 5.5C15.9546 5.61667 16.1421 5.74167 16.3255 5.875L17.8755 5.225C18.2921 5.04167 18.7088 5.025 19.1255 5.175C19.5421 5.325 19.8671 5.59167 20.1005 5.975L21.2755 8.025C21.5088 8.40833 21.5755 8.81667 21.4755 9.25C21.3755 9.68333 21.1505 10.0417 20.8005 10.325L19.4755 11.325C19.4921 11.4417 19.5005 11.5542 19.5005 11.6625V12.3375C19.5005 12.4458 19.4838 12.5583 19.4505 12.675L20.7755 13.675C21.1255 13.9583 21.3505 14.3167 21.4505 14.75C21.5505 15.1833 21.4838 15.5917 21.2505 15.975L20.0505 18.025C19.8171 18.4083 19.4921 18.675 19.0755 18.825C18.6588 18.975 18.2421 18.9583 17.8255 18.775L16.3255 18.125C16.1421 18.2583 15.9505 18.3833 15.7505 18.5C15.5505 18.6167 15.3505 18.7167 15.1505 18.8L14.9255 20.45C14.8588 20.8833 14.663 21.25 14.338 21.55C14.013 21.85 13.6255 22 13.1755 22H10.8255ZM12.0505 15.5C13.0171 15.5 13.8421 15.1583 14.5255 14.475C15.2088 13.7917 15.5505 12.9667 15.5505 12C15.5505 11.0333 15.2088 10.2083 14.5255 9.525C13.8421 8.84167 13.0171 8.5 12.0505 8.5C11.0671 8.5 10.238 8.84167 9.56297 9.525C8.88797 10.2083 8.55047 11.0333 8.55047 12C8.55047 12.9667 8.88797 13.7917 9.56297 14.475C10.238 15.1583 11.0671 15.5 12.0505 15.5Z" fill="white"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="messages-container" id="messagesContainer" role="region" aria-label="Журнал операций" tabindex="0"></div>
+            <p class="ledger-empty desktop-only" role="status" hidden></p>
+            <div class="input-keypad-container" id="inputKeypadContainer">
+            <h2 class="desktop-only entry-heading">Новая операция</h2>
+            <div class="entry-kind desktop-only" role="group" aria-label="Тип операции">
+                <button type="button" data-kind="expense" aria-pressed="true">Расход</button>
+                <button type="button" data-kind="income" aria-pressed="false">Доход</button>
+            </div>
+            <div class="input-area">
+                <div class="amount-input-container main-glass-surface">
+                    <input
+                        type="tel"
+                        class="amount-input"
+                        id="amountInput" aria-label="Сумма в рублях"
+                        placeholder="0 ₽"
+                        inputmode="decimal"
+                        pattern="[0-9,]*"
+                        autocomplete="one-time-code"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck="false"
+                        enterkeyhint="done"
+                        aria-autocomplete="none"
+                    >
+                    <div class="amount-number-display" id="amountNumberDisplay"></div>
+                    <div class="aurora" id="aurora" aria-hidden="true">
+                        <div class="aurora-drift" id="auroraDrift"></div>
+                    </div>
+                    <button class="send-button" id="sendButton" aria-label="Отправить">
+                        <span class="send-button-inner">
+                            <span class="send-button-circle"></span>
+                            <img class="send-button-icon" src="/logo/icons/enter.svg" alt="Отправить">
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Кнопки действий -->
+            <div class="input-actions">
+                <!-- Кнопка категории: используем общий стиль input-action-button + класс tag-button для логики цвета -->
+                <button class="input-action-button tag-button main-glass-surface" onclick="openCategories()" aria-label="Добавить категорию" disabled>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M2.12264 12.816C2.41018 13.8186 3.18295 14.5914 4.72848 16.1369L6.55812 17.9665C9.24711 20.6555 10.5916 22 12.2623 22C13.933 22 15.2775 20.6555 17.9665 17.9665C20.6555 15.2775 22 13.933 22 12.2623C22 10.5916 20.6555 9.24711 17.9665 6.55812L16.1369 4.72848C14.5914 3.18295 13.8186 2.41018 12.816 2.12264C11.8134 1.83509 10.7485 2.08083 8.61875 2.57231L7.39057 2.85574C5.5988 3.26922 4.70292 3.47597 4.08944 4.08944C3.47597 4.70292 3.26922 5.59881 2.85574 7.39057L2.57231 8.61875C2.08083 10.7485 1.83509 11.8134 2.12264 12.816ZM10.1234 7.27098C10.911 8.05856 10.911 9.33549 10.1234 10.1231C9.33581 10.9107 8.05888 10.9107 7.27129 10.1231C6.48371 9.33549 6.48371 8.05856 7.27129 7.27098C8.05888 6.48339 9.33581 6.48339 10.1234 7.27098ZM19.0511 12.0511L12.0721 19.0303C11.7792 19.3232 11.3043 19.3232 11.0114 19.0303C10.7185 18.7375 10.7185 18.2626 11.0114 17.9697L17.9904 10.9904C18.2833 10.6975 18.7582 10.6975 19.0511 10.9904C19.344 11.2833 19.344 11.7582 19.0511 12.0511Z" fill="white"/>
+                    </svg>
+                </button>
+                <button class="income-button main-glass-surface" id="incomeButton" aria-pressed="false" aria-label="Доход">
+                    <img src="/logo/icons/plus.svg" alt="Доход" class="icon">
+                </button>
+                <button class="input-action-button message-button main-glass-surface" aria-label="Комментировать">
+                    <img src="/logo/icons/chat.svg" alt="Комментировать" class="icon">
+                </button>
+            </div>
+            <button type="button" class="entry-submit desktop-only" disabled>Записать расход</button>
+            </div>
+        </div>
+
+        <!-- Модальное окно для ввода сообщения -->
+        <div class="message-modal" id="messageModal">
+            <div class="message-modal-content" role="dialog" aria-modal="true" aria-labelledby="messageSheetTitle">
+                <div class="message-sheet-header"><h2 class="message-sheet-title" id="messageSheetTitle">Комментарий</h2><button class="sheet-close" type="button" aria-label="Закрыть" data-sheet-close="message"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+                <div class="message-input-container copylich-text-field">
+                    <textarea
+                        class="message-input copylich-text-field-control"
+                        id="messageInput"
+                        placeholder="Сообщение..."
+                        maxlength="200"
+                        rows="1"
+                    ></textarea>
+                    <div class="message-counter" id="messageCounter"></div>
+                </div>
+                <div class="message-modal-actions">
+                    <button class="message-modal-button" id="attachMessageButton" disabled>Прикрепить</button>
+                </div>
+            </div>
+        </div>
+
+            <!-- Модалка подтверждения удаления сообщения -->
+            <div class="message-modal" id="deleteConfirmModal" aria-hidden="true">
+                <div class="message-modal-content" role="dialog" aria-modal="true" aria-labelledby="deleteConfirmTitle">
+                    <div class="message-sheet-header"><button class="sheet-close" type="button" aria-label="Закрыть" data-sheet-close="delete"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><h3 class="message-sheet-title" id="deleteConfirmTitle">Удалить сообщение?</h3></div>
+                    <div class="delete-confirm-content">
+                        <p class="delete-confirm-message">После удаления его уже не вернуть — зато в чате станет чуть чище</p>
+                    </div>
+                    <div class="message-modal-actions">
+                        <button class="message-modal-button" id="deleteConfirmBtn">Удалить</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="transaction-context-menu" id="transactionContextMenu" role="menu" aria-hidden="true">
+                <button type="button" class="transaction-context-action" data-transaction-context-action="edit" role="menuitem">
+                    <span class="transaction-context-icon transaction-context-icon-edit" aria-hidden="true">
+                        <img src="/logo/icons/pen.svg" alt="" width="18" height="18">
+                    </span>
+                    <span>Редактировать</span>
+                </button>
+                <button type="button" class="transaction-context-action transaction-context-action-delete" data-transaction-context-action="delete" role="menuitem">
+                    <span class="transaction-context-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                            <path d="M3 6H5H21M8 6V4C8 2.9 8.9 2 10 2H14C15.1 2 16 2.9 16 4V6M19 6V20C19 21.1 18.1 22 17 22H7C5.9 22 5 21.1 5 20V6H19ZM10 11V17M14 11V17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <span>Удалить</span>
+                </button>
+            </div>
+
+            <!-- Bottom sheet редактирования транзакции активного периода -->
+            <div class="message-modal transaction-edit-sheet" id="transactionEditSheet" aria-hidden="true">
+                <div class="message-modal-content transaction-edit-content" role="dialog" aria-modal="true" aria-labelledby="transactionEditTitle">
+                    <div class="transaction-edit-header">
+                        <button class="sheet-close" type="button" aria-label="Закрыть" data-sheet-close="transaction"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+                        <h3 id="transactionEditTitle">Редактировать расход</h3>
+                    </div>
+                    <form id="transactionEditForm" novalidate>
+                        <label class="transaction-edit-field" for="transactionEditAmount">
+                            <span>Сумма</span>
+                            <div class="transaction-edit-input-shell transaction-edit-amount-row copylich-text-field">
+                                <input id="transactionEditAmount" inputmode="decimal" autocomplete="off" maxlength="12" aria-describedby="transactionEditError">
+                                <span class="transaction-edit-amount-display" id="transactionEditAmountDisplay" aria-hidden="true"></span>
+                            </div>
+                        </label>
+                        <div class="transaction-edit-field">
+                            <span id="transactionEditCategoryLabel">Категория</span>
+                            <div class="transaction-edit-category-picker">
+                                <input type="hidden" id="transactionEditCategory" value="">
+                                <button class="transaction-edit-category-trigger copylich-text-field" id="transactionEditCategoryTrigger" type="button" aria-labelledby="transactionEditCategoryLabel transactionEditCategoryValue" aria-haspopup="listbox" aria-expanded="false">
+                                    <span class="transaction-edit-category-value" id="transactionEditCategoryValue">Без категории</span>
+                                    <svg class="transaction-edit-category-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M7 9.5L12 14.5L17 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                                <div class="transaction-edit-category-menu" id="transactionEditCategoryMenu" role="listbox" aria-labelledby="transactionEditCategoryLabel" aria-hidden="true"></div>
+                            </div>
+                        </div>
+                        <label class="transaction-edit-field" for="transactionEditComment">
+                            <span>Комментарий</span>
+                            <div class="transaction-edit-input-shell transaction-edit-comment-shell copylich-text-field">
+                                <textarea class="copylich-text-field-control" id="transactionEditComment" maxlength="200" rows="1" placeholder="Без комментария" aria-describedby="transactionEditCommentCounter"></textarea>
+                                <span class="transaction-edit-comment-counter" id="transactionEditCommentCounter" aria-live="polite"></span>
+                            </div>
+                        </label>
+                        <div class="transaction-edit-error" id="transactionEditError" role="alert" aria-live="polite"></div>
+                        <div class="message-modal-actions transaction-edit-actions">
+                            <button type="submit" class="message-modal-button" id="transactionEditSave">Сохранить</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Bottom Sheet категорий -->
+        <div class="categories-bottom-sheet" id="categoriesBottomSheet">
+            <div class="categories-bottom-sheet-content" role="dialog" aria-modal="true" aria-labelledby="categoriesSheetTitle">
+                <div class="categories-sheet-header">
+                    <div class="categories-sheet-header-row">
+                        <svg class="category-delete-symbol" width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v8m4-8v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <h2 class="categories-sheet-title" id="categoriesSheetTitle">Выберите категорию</h2>
+                        <button class="categories-manage-toggle" id="categoriesManageToggle" type="button" aria-label="Управлять категориями" aria-pressed="false">
+                            <img src="/logo/icons/pen.svg" alt="" aria-hidden="true">
+                        </button>
+                        <button class="sheet-close" type="button" aria-label="Закрыть" data-sheet-close="categories"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+                    </div>
+                </div>
+
+                <div class="categories-sheet-body">
+                    <p class="categories-manage-hint" id="categoriesManageHint" hidden>Отметьте одну категорию для изменения или несколько для удаления</p>
+                    <div class="categories-flex-container" id="categoriesFlexContainer">
+                        <!-- Категории будут добавлены через JavaScript -->
+                    </div>
+                </div>
+                <div class="categories-sheet-actions" role="group" aria-label="Управление категориями"></div>
+                </div>
+            </div>
+        </div>
+
+    <!-- Экран настроек (вынесен из контейнера для push-анимации) -->
+        <div class="settings-screen" id="settingsScreen" aria-hidden="true">
+            <div class="settings-content">
+                <!-- Контейнер с градиентом, header и кнопками -->
+                <div class="settings-gradient-container">
+                    <div class="settings-ambient-canvas" id="settingsAmbientCanvas" aria-hidden="true" data-ambient-state="idle" data-ambient-active="false">
+                        <canvas></canvas>
+                    </div>
+                    <!-- Header внутри градиента -->
+            <div class="settings-header">
+                <button class="settings-back" type="button" aria-label="Назад">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <div class="settings-header-title">Настройки</div>
+                        <div style="width: 40px;"></div>
+            </div>
+
+                    <!-- Бюджет открывает компактный редактор целиком -->
+                    <button class="settings-finance-section" id="settingsBudgetButton" type="button" onclick="openEditModal()" aria-label="Изменить бюджет и срок">
+                        <div class="settings-per-day-text" id="settingsPerDay">1 000 ₽ в день</div>
+                        <div class="settings-amount-display" id="settingsAmountDisplay">
+                            <div class="settings-amount-container" id="settingsAmountContainer">
+                                <div class="settings-number-display" id="settingsNumberDisplay"></div>
+                            </div>
+                            <img class="settings-budget-chevron" src="/logo/icons/solar-chevron-right-bold.svg" alt="" aria-hidden="true">
+                        </div>
+                    </button>
+                    <button class="settings-history-link" id="settingsHistoryButton" type="button">
+                        <img src="/logo/icons/solar-history-bold.svg" alt="" aria-hidden="true">
+                        <span>История бюджета</span>
+                    </button>
+                </div>
+
+                <!-- Основная навигация настроек -->
+                <div class="settings-options-list" aria-label="Разделы настроек">
+                    <button class="settings-option-item" id="appSettingsButton" type="button" aria-haspopup="dialog" hidden>
+                        <img class="settings-option-icon" src="/logo/icons/solar-bell-bold.svg" alt="" aria-hidden="true">
+                        <span class="settings-option-copy">
+                            <span class="settings-option-title">Уведомления и отклик</span>
+                            <span class="settings-option-subtitle">Напоминания и вибрация</span>
+                        </span>
+                        <img class="settings-option-chevron" src="/logo/icons/solar-chevron-right-bold.svg" alt="" aria-hidden="true">
+                    </button>
+                    <button class="settings-option-item" id="dataBackupButton" type="button" data-demo-disabled hidden aria-hidden="true" style="display:none!important">
+                        <img class="settings-option-icon" src="/logo/icons/solar-database-bold.svg" alt="" aria-hidden="true">
+                        <span class="settings-option-copy">
+                            <span class="settings-option-title">Резервные копии</span>
+                            <span class="settings-option-subtitle">Резервная копия данных</span>
+                        </span>
+                        <img class="settings-option-chevron" src="/logo/icons/solar-chevron-right-bold.svg" alt="" aria-hidden="true">
+                    </button>
+                </div>
+                <a class="settings-author-link" id="settingsAuthorLink" data-demo-disabled hidden aria-hidden="true" style="display:none!important">
+                    <img src="/logo/icons/telegram.svg" alt="" aria-hidden="true">
+                    <span>Связаться с разработчиком</span>
+                </a>
+            </div>
+
+            <!-- Модальное окно для редактирования суммы и срока -->
+            <div class="settings-edit-modal" id="settingsEditModal">
+                <div class="settings-edit-modal-overlay"></div>
+                <div class="settings-edit-modal-content" role="dialog" aria-modal="true" aria-labelledby="budgetEditorSheetTitle">
+                    <div class="settings-edit-modal-header">
+                <h2 class="settings-edit-modal-title" id="budgetEditorSheetTitle" data-budget-sheet-title>Изменить бюджет</h2>
+                <button class="settings-edit-modal-close" type="button" data-budget-sheet-back onclick="closeEditModal()" aria-label="Закрыть">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </div>
+                    <section class="budget-sheet-step show" data-budget-step="edit" data-budget-title="Изменить бюджет">
+                <div class="settings-edit-modal-body">
+                        <div class="settings-edit-section">
+                            <div class="settings-edit-sub" id="settingsEditPerDay">1 000 ₽ в день</div>
+                            <div class="settings-edit-amount-row" id="settingsEditAmountRow">
+                                <div class="settings-edit-amount-container" id="settingsEditAmountContainer">
+                                    <input
+                                        type="text"
+                                        inputmode="decimal"
+                                        id="settingsEditAmountInput"
+                                        class="settings-edit-amount-input"
+                                        value=""
+                                        placeholder="0"
+                                        autocomplete="off"
+                                    />
+                                    <div class="settings-edit-number-display" id="settingsEditNumberDisplay"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="settings-edit-section">
+                            <button class="settings-edit-period-button" id="settingsEditPeriodButton" type="button">
+                                <img class="settings-period-card-icon" src="/logo/icons/solar-calendar-minimalistic-bold.svg" alt="" aria-hidden="true">
+                                <span class="settings-period-card-title-group">
+                                    <span class="settings-period-card-title">Период</span>
+                                </span>
+                                <span class="settings-period-card-copy" id="settingsEditPeriodText">
+                                    <span class="settings-period-card-value" data-period-primary>7 дней</span>
+                                    <span class="settings-period-card-detail" data-period-detail>до 11 сентября</span>
+                                </span>
+                                <svg class="settings-period-card-chevron" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M9 5L15 12L9 19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="settings-edit-modal-actions">
+                        <button class="bottom-sheet-button" id="settingsEditSaveBtn" onclick="saveEditSettings()" disabled>Сохранить</button>
+                    </div>
+            </section>
+            <section class="budget-sheet-step calendar-bottom-sheet" id="periodSheet" data-budget-step="period" data-budget-title="Выберите период" hidden inert>
+                <div class="sheet-body" id="periodInlineBody">
+                        <!-- Календарь -->
+                        <div class="calendar-container" id="calendarContainer">
+                            <div class="calendar-header" role="group" aria-label="Навигация по месяцам">
+                                <button class="calendar-nav" id="prevMonth" aria-label="Предыдущий месяц">
+                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 6L8.5 12L14.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </button>
+                                <div class="calendar-title"><span id="calendarTitle" aria-live="polite" aria-atomic="true"></span></div>
+                                <button class="calendar-nav" id="nextMonth" aria-label="Следующий месяц">
+                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.5 6L15.5 12L9.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </button>
+                            </div>
+                            <div class="calendar-grid" id="calendarGrid">
+                                <!-- Дни недели -->
+                                <div class="calendar-day-header">Пн</div>
+                                <div class="calendar-day-header">Вт</div>
+                                <div class="calendar-day-header">Ср</div>
+                                <div class="calendar-day-header">Чт</div>
+                                <div class="calendar-day-header">Пт</div>
+                                <div class="calendar-day-header">Сб</div>
+                                <div class="calendar-day-header">Вс</div>
+                            </div>
+                        </div>
+                    </div>
+                <div class="bottom-sheet-actions" role="group" aria-label="Действия">
+                        <button class="bottom-sheet-button" id="confirmPeriodButton">Выбрать</button>
+                    </div>
+            </section>
+            <section class="budget-sheet-step budget-warning-step" id="saveWarningBottomSheet" data-budget-step="warning" data-budget-title="Всё готово к обновлению" hidden inert>
+                <p class="save-warning-message">
+                        После обновления, начнёте бюджет с чистого листа, а текущий чат будет помещён в историю
+                    </p>
+                <div class="save-warning-actions" role="group" aria-label="Действия">
+                    <button class="save-warning-button confirm" onclick="confirmSaveSettings()">Обновить</button>
+            </div>
+            </section>
+                </div>
+            </div>
+
+            <!-- Bottom sheet экспорта данных -->
+            <div class="period-bottom-sheet" id="exportSheet">
+                <div class="bottom-sheet-content" role="dialog" aria-modal="true" aria-labelledby="exportSheetTitle">
+                    <div class="sheet-header">
+                        <div class="sheet-header-row">
+                            <button class="sheet-close" type="button" aria-label="Закрыть" data-sheet-close="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+                            <h2 class="bottom-sheet-title" id="exportSheetTitle">Экспорт</h2>
+                        </div>
+                    </div>
+                    <div class="sheet-body" id="exportInlineBody">
+                        <!-- Здесь может быть описание экспорта, если понадобится -->
+                    </div>
+                    <div class="bottom-sheet-actions" role="group" aria-label="Экспорт действий">
+                        <button class="bottom-sheet-button" id="exportExcelButton" type="button">Excel</button>
+                        <button class="bottom-sheet-button secondary" id="exportJsonButton" type="button">JSON</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- One shared sheet; each backup step transforms in place. -->
+            <div class="period-bottom-sheet backup-sheet" id="dataBackupSheet" aria-hidden="true">
+                <div class="bottom-sheet-content" role="dialog" aria-modal="true" aria-labelledby="dataBackupSheetTitle">
+                    <div class="sheet-header">
+                        <div class="sheet-header-row">
+                            <button class="sheet-close" type="button" aria-label="Закрыть" data-backup-close><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+                            <h2 class="bottom-sheet-title" id="dataBackupSheetTitle">Резервные копии</h2>
+                        </div>
+                    </div>
+                    <div class="sheet-body" id="dataBackupBody"></div>
+                    <div class="backup-footer" id="dataBackupFooter"></div>
+                    <input type="file" disabled id="importDataInput" accept=".json,application/json" hidden>
+                </div>
+            </div>
+
+        </div>
+                </div>
+
+    <!-- Bottom sheet создания категории -->
+    <div class="period-bottom-sheet" id="createCategoryModal">
+        <div class="bottom-sheet-content" role="dialog" aria-modal="true" aria-labelledby="createCategorySheetTitle">
+            <div class="sheet-header">
+                <div class="sheet-header-row">
+                    <button class="sheet-close" type="button" aria-label="Закрыть" data-sheet-close="create"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+                            <h2 class="bottom-sheet-title" id="createCategorySheetTitle">Своя категория</h2>
+                </div>
+            </div>
+            <div class="sheet-body" id="createCategoryBody" style="padding: 0 18px;">
+                <!-- Content -->
+                <div class="create-category-content">
+                    <!-- Row с эмодзи и названием -->
+                    <div class="create-category-emoji-name-row">
+                    <button class="create-category-emoji-button" id="createCategoryEmojiButton" title="Выбрать эмодзи" aria-haspopup="dialog" aria-expanded="false">
+                        <span id="createCategoryEmojiButtonContent">
+                            <span class="emoji-icon emoji-icon--large" aria-hidden="true"><span class="emoji-icon__glyph">😱</span></span>
+                        </span>
+                    </button>
+                    <label class="create-category-name-input-container copylich-text-field" for="createCategoryNameInput">
+                        <input type="text" id="createCategoryNameInput" class="create-category-name-input copylich-text-field-control" placeholder="Название категории" maxlength="20">
+                    </label>
+                </div>
+
+                <div id="createCategoryEmojiPopup" class="create-category-emoji-popup" role="dialog" aria-label="Выбор эмодзи" aria-hidden="true">
+                    <div id="create-category-emoji-picker"></div>
+                </div>
+
+                <!-- Превью -->
+                <div class="create-category-preview-section">
+                    <div class="create-category-preview-tag" id="createCategoryPreviewTag">
+                        <span id="createCategoryPreviewEmoji"><span class="emoji-icon" aria-hidden="true"><span class="emoji-icon__glyph">😱</span></span></span>
+                        <span id="createCategoryPreviewText">Категория</span>
+                    </div>
+                </div>
+
+                <!-- Каталог цветов -->
+                <div class="create-category-color-section">
+                    <h3 class="create-category-section-title">Цвет</h3>
+
+                    <!-- Кастомный color picker -->
+                    <div class="create-category-color-picker" id="createCategoryColorPicker">
+                        <div class="color-picker-hue-saturation">
+                            <canvas id="colorPickerCanvas"></canvas>
+                            <div class="color-picker-selector" id="colorPickerSelector"></div>
+                        </div>
+                        <div class="color-picker-brightness">
+                            <div class="color-picker-brightness-track" id="colorPickerBrightnessTrack">
+                                <div class="color-picker-brightness-handle" id="colorPickerBrightnessHandle"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="create-category-color-catalog" id="createCategoryColorCatalog">
+                        <!-- Основные цвета будут добавлены через JavaScript -->
+                    </div>
+                </div>
+                </div>
+            </div>
+            <div class="bottom-sheet-actions" role="group" aria-label="Действия">
+                <p id="createCategoryError" class="category-editor-error" role="alert"></p>
+                <button class="bottom-sheet-button" id="createCategorySaveBtn" disabled>Сохранить</button>
+            </div>
+            </div>
+        </div>
+
+
+</body>
+</html>

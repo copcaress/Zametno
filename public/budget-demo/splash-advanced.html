@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <script src="/demo-offline.js"></script>
+  <meta charset="UTF-8">
+  <!-- Fallback for older Android WebViews without document-start injection.
+       Capacitor prepends WEBVIEW_SERVER_URL; CSS is inline, independent of the cache. -->
+  <script>if (window.__copylichNativeBundle || window.androidBridge || window.WEBVIEW_SERVER_URL === 'https://localhost') document.documentElement.dataset.copylichNativeAndroid = '';</script>
+  <style>html[data-copylich-native-android] #welcomeLoading,html[data-copylich-native-android] #splash{display:none!important}</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#141414">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" sizes="96x96" href="/logo/logo 96x96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/logo/logo 192x192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/logo/logo 512x512.png">
+  <link rel="apple-touch-icon" href="/logo/logo 192x192.png">
+  <link rel="manifest" href="/manifest.json">
+  <title>Загрузка | Я считаю</title>
+  <!-- Opt in before prefetched route styles finish loading. -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link  rel="prefetch" href="index.html" as="document">
+  <script type="module" crossorigin src="/app/db.js"></script>
+  <script type="module" crossorigin src="/app/rolldown-runtime.js"></script>
+  <script type="module" crossorigin src="/app/service.js"></script>
+  <script type="module" crossorigin src="/app/repository.js"></script>
+  <script type="module" crossorigin src="/app/haptics.js"></script>
+  <script type="module" crossorigin src="/app/backup-sheet-content.js"></script>
+  <script type="module" crossorigin src="/app/sheet-motion.js"></script>
+  <script type="module" crossorigin src="/app/sheet.js"></script>
+  <script type="module" crossorigin src="/app/welcome.js"></script>
+  <link rel="stylesheet" crossorigin href="/app/motion4.css">
+  <link rel="stylesheet" crossorigin href="/app/motion5.css">
+</head>
+<body class="splash-advanced pending">
+  <main>
+    <button id="splash" aria-label="Пропустить заставку">
+      <span id="lottie" aria-hidden="true"></span>
+    </button>
+  </main>
+</body>
+</html>

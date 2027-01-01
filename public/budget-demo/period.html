@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <script src="/demo-offline.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#141414">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" sizes="96x96" href="/logo/logo 96x96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/logo/logo 192x192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/logo/logo 512x512.png">
+  <link rel="apple-touch-icon" href="/logo/logo 192x192.png">
+  <link rel="manifest" href="/manifest.json">
+  <title>Период | Я считаю</title>
+  <!-- Opt in before prefetched route styles finish loading. -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link  rel="prefetch" href="budget.html" as="document">
+  <script type="module" crossorigin src="/app/period.js"></script>
+  <link rel="modulepreload" crossorigin href="/app/db.js">
+  <link rel="modulepreload" crossorigin href="/app/service.js">
+  <link rel="modulepreload" crossorigin href="/app/repository.js">
+  <link rel="modulepreload" crossorigin href="/app/haptics.js">
+  <link rel="modulepreload" crossorigin href="/app/sheet-motion.js">
+  <link rel="modulepreload" crossorigin href="/app/sheet.js">
+  <link rel="modulepreload" crossorigin href="/app/presentation.js">
+  <link rel="modulepreload" crossorigin href="/app/number-motion.js">
+  <link rel="modulepreload" crossorigin href="/app/calendar-title-motion.js">
+  <link rel="stylesheet" crossorigin href="/app/motion4.css">
+  <link rel="stylesheet" crossorigin href="/app/motion5.css">
+  <link rel="stylesheet" crossorigin href="/app/motion6.css">
+</head>
+<body class="period">
+  <main class="container">
+    <header class="intro">
+      <h1>Определите период, на который планируем бюджет</h1>
+      <p>Можно выбрать готовый период или задать свой в календаре</p>
+    </header>
+
+    <div>
+      <div class="chips-list" id="chipsSection" role="group" aria-label="Срок бюджета">
+        <button class="chip" data-days="7" aria-pressed="false">7 дней</button>
+        <button class="chip" data-days="14" aria-pressed="false">14 дней</button>
+        <button class="chip" data-days="30" aria-pressed="false">30 дней</button>
+        <button class="chip" data-days="60" aria-pressed="false">60 дней</button>
+        <button class="chip" data-days="90" aria-pressed="false">90 дней</button>
+        <button class="chip" id="calendarChip" aria-pressed="false" aria-haspopup="dialog"
+            aria-expanded="false" aria-controls="periodBottomSheet" aria-label="Выбрать дату в календаре">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="3"/>
+            <path d="M7.5 3v4m9-4v4M3 10h18"/>
+          </svg>
+          Выбрать в календаре
+        </button>
+      </div>
+      <p class="setup-status" id="periodSummary" role="status"></p>
+      <div class="button-group">
+        <button class="primary" id="nextButton" disabled><span id="nextButtonLabel">Далее</span><span class="wrapping-label" id="nextButtonWrap">Далее</span></button>
+      </div>
+    </div>
+  </main>
+
+  <div class="period-bottom-sheet calendar-bottom-sheet" id="periodBottomSheet" aria-hidden="true">
+    <div class="bottom-sheet-content" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-header">
+        <div class="sheet-header-row">
+          <button class="sheet-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+          <h2 class="bottom-sheet-title" id="sheetTitle">Последний день периода</h2>
+        </div>
+      </div>
+
+      <div class="sheet-body">
+        <!-- Календарь (всегда видимый) -->
+        <div class="calendar-container" id="calendarContainer">
+          <div class="calendar-header" role="group" aria-label="Навигация по месяцам">
+            <button class="calendar-nav" id="prevMonth" aria-label="Предыдущий месяц">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 6L8.5 12L14.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="calendar-title"><span id="calendarTitle" aria-live="polite" aria-atomic="true"></span></div>
+            <button class="calendar-nav" id="nextMonth" aria-label="Следующий месяц">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.5 6L15.5 12L9.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <div class="calendar-grid" id="calendarGrid">
+            <!-- Дни недели -->
+            <div class="calendar-day-header">Пн</div>
+            <div class="calendar-day-header">Вт</div>
+            <div class="calendar-day-header">Ср</div>
+            <div class="calendar-day-header">Чт</div>
+            <div class="calendar-day-header">Пт</div>
+            <div class="calendar-day-header">Сб</div>
+            <div class="calendar-day-header">Вс</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Действия -->
+      <div class="bottom-sheet-actions" role="group" aria-label="Действия">
+        <button class="primary bottom-sheet-button" id="confirmButton" disabled><span id="confirmButtonLabel">Выберите дату</span><span class="wrapping-label" id="confirmButtonWrap">Выберите дату</span></button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Included «Я считаю» demo
+
+The manual launcher button **Открыть демо** opens a 15-screen Zametno live board with the actual public «Я считаю» budgeting web client (Copylich 1.5.14, public release revision d4f58fa2f3a08f7def833c5ad10754bbea59a9f9). This is a local demo of the project's released interface, not a separately supported Copylich distribution.
+
+The bundled compiled frontend and dependency notices are in `public/budget-demo/`. No original project checkout, source maps, APK, service worker, payment service, real user records or credentials are bundled. The demo server is GET/HEAD-only, listens on an independent ephemeral loopback port and serves only packaged assets. The board gets its own origin; startup seeds an independent IndexedDB database with a fictional 36,000 ₽ budget and four transactions. Changes are local to the demo board, not the live app. Opening a new demo board gets a new origin. The public UI and actual transaction/category interactions remain intact, while production networking, native update/worker registration, real-file transfer and external navigation are disabled. The demo should only be used with invented information.
+
+MCP `open_live_workspace` accepts `url: "demo"` or `url: "budget-demo"` for this board. Legacy standalone layout audit aliases `demo` / `fixture` and `clean` intentionally point to the synthetic North overflow fixture (`/layout-fixture.html`, with `?clean=1` for the fixed variant) rather than the live budget demo. The old `/demo.html` fixture URL remains an alias for compatibility.
+
+The binaries are built from the released frontend with only demo-specific isolation changes: worker registration removed, external navigation and update endpoint disabled, distinct DB name, initial synthetic seed. The bundled public dependency license texts are in `public/budget-demo/licenses/`.

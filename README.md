@@ -45,7 +45,7 @@ npm ci
 npm start
 ```
 
-Open [127.0.0.1:53780](http://127.0.0.1:53780/) and enter the URL of your running local app. Use `npm run session -- start` and `npm run session -- stop` for a managed background session. To register the local developer installation with Codex, run `npm run setup:mcp` with the Codex CLI installed. Install `chromium` and `webkit` with `npx playwright install chromium webkit` for standalone audits; the live board works without them.
+Open [127.0.0.1:53780](http://127.0.0.1:53780/) and enter the URL of your running local app, or click **Open demo** to try the included «Я считаю» (I Count) budget app using fictional data. The demo bundles the publicly released 1.5.14 web client on its own loopback origin. Use `npm run session -- start` and `npm run session -- stop` for a managed background session. To register the local developer installation with Codex, run `npm run setup:mcp` with the Codex CLI installed. Install `chromium` and `webkit` with `npx playwright install chromium webkit` for standalone audits; the live board works without them.
 
 ## Local and permission-based
 
@@ -60,4 +60,4 @@ The live board is loopback-only. Sync is opt-in and may repeat actions on hidden
 - [Platform launch and support matrix](docs/platform.ru.md) · [Acceptance status](docs/support-matrix.md)
 - [Scenario testing](docs/scenarios.ru.md) · [Browser measurement methodology](docs/browser-results.ru.md)
 
-Run `npm test` for local synthetic regression tests. All screenshots above show a disposable test project, not real user data.
+Run `npm test` for local synthetic regression tests. All screenshots above show the disposable demo, not real user data. See [demo provenance and limitations](docs/budget-demo.md).

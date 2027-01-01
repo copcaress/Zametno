@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <script src="/demo-offline.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#141414">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" sizes="96x96" href="/logo/logo 96x96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/logo/logo 192x192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/logo/logo 512x512.png">
+  <link rel="apple-touch-icon" href="/logo/logo 192x192.png">
+  <link rel="manifest" href="/manifest.json">
+  <title>Бюджет | Я считаю</title>
+  <!-- Opt in before prefetched route styles finish loading. -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link  rel="prefetch" href="main.html" as="document">
+  <script type="module" crossorigin src="/app/budget.js"></script>
+  <link rel="modulepreload" crossorigin href="/app/db.js">
+  <link rel="modulepreload" crossorigin href="/app/service.js">
+  <link rel="modulepreload" crossorigin href="/app/repository.js">
+  <link rel="modulepreload" crossorigin href="/app/haptics.js">
+  <link rel="modulepreload" crossorigin href="/app/presentation.js">
+  <link rel="modulepreload" crossorigin href="/app/number-motion.js">
+  <link rel="stylesheet" crossorigin href="/app/motion4.css">
+  <link rel="stylesheet" crossorigin href="/app/motion5.css">
+  <link rel="stylesheet" crossorigin href="/app/motion8.css">
+</head>
+<body class="budget">
+  <main class="container">
+    <header class="intro">
+      <h1>Мы рассчитали примерные суммы</h1>
+      <p id="budgetDescription">Можно выбрать из них или указать свой — как вам удобнее</p>
+      <p id="budgetPeriod"></p>
+      <button id="changePeriod">Изменить период</button>
+    </header>
+
+    <form id="budgetForm">
+      <div class="amount-field">
+        <input type="text" placeholder="Например, 30 000 ₽" inputmode="decimal" autocomplete="off" enterkeyhint="done"
+            aria-label="Сумма бюджета" aria-describedby="budgetDescription budgetPeriod budgetStatus"
+            id="budgetInput">
+        <div id="numberDisplay" aria-hidden="true"></div>
+        <span class="budget-placeholder" aria-hidden="true">Например, 30 000 ₽</span>
+      </div>
+      <div class="chips-list" id="chipsList" role="group" aria-label="Примеры сумм"></div>
+      <p class="setup-status" id="budgetStatus" role="status">От 0,01 до 1 000 000 ₽</p>
+      <div class="button-group">
+        <button class="primary" id="confirmKey" type="submit" disabled>Начать учёт</button>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

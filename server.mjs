@@ -1,3 +1,4 @@
+import {startBudgetDemo} from './budget-demo.mjs';
 import {analyzeSignals} from './signals.mjs';
 import {compareVision} from './vision.mjs';
 import {scenarioAction,takeSelection,boardState,createBoard,closeBoards,closeBoard,reveal} from './boards.mjs';
@@ -30,7 +31,7 @@ const savedLatest=await latestReport();
 const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 const parse=async (req,max=10000)=>{if(!req.headers['content-type']?.startsWith('application/json'))throw Error('Ожидается JSON');req.setEncoding('utf8');let b='';for await(const c of req){b+=c;if(b.length>max)throw Error('Слишком большой запрос')}return JSON.parse(b)};
 const integer=(n,f,min,max)=>Number.isInteger(Number(n))&&Number(n)>=min&&Number(n)<=max?Number(n):f;
-function parameters(input){let url=String(input.url??'').trim();if(url==='demo')url=origin+'/demo.html';if(url==='clean')url=origin+'/demo.html?clean=1';if(!/^[a-z][a-z\d+.-]*:\/\//i.test(url))url=(/^(localhost|127\.0\.0\.1)(?=[:/]|$)/i.test(url)?'http://':'https://')+url;const u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('Введи HTTP(S) URL без логина и пароля');const min=integer(input.min,320,240,2560),max=integer(input.max,1920,240,2560);if(min>max)throw Error('Минимальная ширина больше максимальной');const custom=Array.isArray(input.custom)?input.custom.map(Number).filter(x=>Number.isInteger(x)&&x>=240&&x<=2560).slice(0,MAX_WIDTHS):[];const engine=Object.hasOwn(engines,input.engine)?input.engine:'chromium';const step=[0,32,64,128].includes(Number(input.step))?Number(input.step):0;const fixedHeight=integer(input.height,0,320,2160);return {url:u.href,min,max,custom,engine,step,fixedHeight,auto:input.auto!==false,dark:!!input.dark,reduced:input.reduced!==false};}
+function parameters(input){let url=String(input.url??'').trim();if(url==='demo')url=origin+'/demo.html';if(url==='fixture')url=origin+'/layout-fixture.html';if(url==='clean')url=origin+'/layout-fixture.html?clean=1';if(!/^[a-z][a-z\d+.-]*:\/\//i.test(url))url=(/^(localhost|127\.0\.0\.1)(?=[:/]|$)/i.test(url)?'http://':'https://')+url;const u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('Введи HTTP(S) URL без логина и пароля');const min=integer(input.min,320,240,2560),max=integer(input.max,1920,240,2560);if(min>max)throw Error('Минимальная ширина больше максимальной');const custom=Array.isArray(input.custom)?input.custom.map(Number).filter(x=>Number.isInteger(x)&&x>=240&&x<=2560).slice(0,MAX_WIDTHS):[];const engine=Object.hasOwn(engines,input.engine)?input.engine:'chromium';const step=[0,32,64,128].includes(Number(input.step))?Number(input.step):0;const fixedHeight=integer(input.height,0,320,2160);return {url:u.href,min,max,custom,engine,step,fixedHeight,auto:input.auto!==false,dark:!!input.dark,reduced:input.reduced!==false};}
 function publicJob(job){const {controller,...j}=job;return j}
 async function execute(job){let browser,completion='done';try{
   browser=await engines[job.params.engine].launch({headless:true});const p=job.params;
@@ -112,6 +113,7 @@ async function reviewAction(kind,action,body){
   Object.assign(current,{data:{before,after,...data},expires:Date.now()+120000});
   return {token,mask,data:current.data};
 }
+const budgetDemo=await startBudgetDemo();
 const server=http.createServer(async(req,res)=>{try{
   if(![new URL(origin).host,`localhost:${port}`].includes(req.headers.host))return json(res,403,{error:'Только localhost'});
   const u=new URL(req.url,origin),p=u.pathname;
@@ -134,6 +136,7 @@ const server=http.createServer(async(req,res)=>{try{
       if(route[2]!=='take'&&req.headers.origin!==origin&&req.headers.origin!==`http://localhost:${port}`)return json(res,403,{error:'Только интерфейс'});
       return json(res,200,await reviewAction(route[1],route[2],await parse(req)));
     }
+    if(p==='/api/demo-board'){await parse(req);return json(res,201,await createBoard({url:budgetDemo.url,project:'Я считаю · демо'}))}
     if(p==='/api/boards')return json(res,201,await createBoard(await parse(req)));
     const board=p.match(/^\/api\/boards\/([a-f0-9]{16})\/(close|reveal|selection|scenario)$/);
     if(board){
@@ -153,6 +156,7 @@ const server=http.createServer(async(req,res)=>{try{
     return json(res,404,{error:'Не найдено'});
   }
   if(req.method!=='GET')return json(res,405,{error:'Метод не поддерживается'});
+  if(p==='/api/demo')return json(res,200,{url:budgetDemo.url,project:'Я считаю · демо'});
   const board=p.match(/^\/api\/boards\/([a-f0-9]{16})$/);
   if(board)return json(res,200,boardState(board[1]));
   const live=p.match(/^\/api\/live\/([a-f0-9]{16})$/);if(live)return json(res,200,liveInfo(live[1]));
@@ -169,7 +173,8 @@ const server=http.createServer(async(req,res)=>{try{
     if(!(kind==='signals'&&id('id')||kind==='vision'&&id('before')&&id('after')&&u.searchParams.get('before')!==u.searchParams.get('after')&&Number.isInteger(width)&&width>=240&&width<=2560))return json(res,404,{error:'Нужна ссылка на конкретную проверку'});
     return file(res,path.join(root,'public','review.html'),{'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
   }
-  if(['/', '/zametno.png','/favicon.png','/review.js','/review.css','/ui.css','/demo.html','/live.html','/live.js','/live.css','/live-fixture.html','/devices.js'].includes(p))return file(res,path.join(root,'public',p==='/'?'index.html':p.slice(1)));
+  if(p==='/demo.html')return file(res,path.join(root,'public','layout-fixture.html'));
+  if(['/', '/zametno.png','/favicon.png','/review.js','/review.css','/ui.css','/layout-fixture.html','/live.html','/live.js','/live.css','/live-fixture.html','/devices.js'].includes(p))return file(res,path.join(root,'public',p==='/'?'index.html':p.slice(1)));
   return json(res,404,{error:'Не найдено'});
 }catch(e){return json(res,400,{error:String(e.message).slice(0,400)})}});
 // Optional one-use handoff for a local upgrade. Keep the existing browser origin
@@ -183,5 +188,5 @@ if(!process.env.PORT){
  }catch(e){if(e.code!=='ENOENT')console.warn('Board handoff:',e.message)}
 }
 server.listen(port,'127.0.0.1',()=>console.log('Zametno: '+origin));
-function shutdown(){if(closing)return;closing=true;const j=jobs.get(active);if(j)j.cancelled=true;closeBoards();void closeAllLive().finally(()=>server.close(()=>process.exit(0)));setTimeout(()=>process.exit(0),2000).unref()}
+function shutdown(){if(closing)return;closing=true;const j=jobs.get(active);if(j)j.cancelled=true;closeBoards();budgetDemo.close();void closeAllLive().finally(()=>server.close(()=>process.exit(0)));setTimeout(()=>process.exit(0),2000).unref()}
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,shutdown);

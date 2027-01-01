@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <script src="/demo-offline.js"></script>
+  <meta charset="UTF-8">
+  <!-- Fallback for older Android WebViews without document-start injection.
+       Capacitor prepends WEBVIEW_SERVER_URL; CSS is inline, independent of the cache. -->
+  <script>if (window.__copylichNativeBundle || window.androidBridge || window.WEBVIEW_SERVER_URL === 'https://localhost') document.documentElement.dataset.copylichNativeAndroid = '';</script>
+  <style>html[data-copylich-native-android] #welcomeLoading,html[data-copylich-native-android] #splash{display:none!important}</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#141414">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" sizes="96x96" href="/logo/logo 96x96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/logo/logo 192x192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/logo/logo 512x512.png">
+  <link rel="apple-touch-icon" href="/logo/logo 192x192.png">
+  <link rel="manifest" href="/manifest.json">
+  <title>Я считаю — финансовый трекер</title>
+  <!-- Opt in before prefetched route styles finish loading. -->
+  <style>@view-transition { navigation: auto; }</style>
+  <link  rel="prefetch" href="period.html" as="document">
+  <script type="module" crossorigin src="/app/db.js"></script>
+  <script type="module" crossorigin src="/app/rolldown-runtime.js"></script>
+  <script type="module" crossorigin src="/app/service.js"></script>
+  <script type="module" crossorigin src="/app/repository.js"></script>
+  <script type="module" crossorigin src="/app/haptics.js"></script>
+  <script type="module" crossorigin src="/app/backup-sheet-content.js"></script>
+  <script type="module" crossorigin src="/app/sheet-motion.js"></script>
+  <script type="module" crossorigin src="/app/sheet.js"></script>
+  <script type="module" crossorigin src="/app/welcome.js"></script>
+  <link rel="stylesheet" crossorigin href="/app/motion4.css">
+  <link rel="stylesheet" crossorigin href="/app/motion5.css">
+  <link rel="stylesheet" crossorigin href="/app/motion6.css">
+  <link rel="stylesheet" crossorigin href="/app/motion7.css">
+</head>
+<body class="index">
+  <dialog id="welcomeWords" aria-label="Я считаю, что на важное должно хватать.">
+    <button type="button" aria-label="Пропустить вступление">
+      <span class="welcome-words-copy"><span class="welcome-word">Я</span> <span class="welcome-word">считаю,</span> <span class="welcome-word">что</span> <span class="welcome-word">на</span>&nbsp;<span class="welcome-word">важное</span><br> <span class="welcome-word">должно</span> <span class="welcome-word">хватать.</span></span>
+    </button>
+  </dialog>
+  <div class="welcome-loading" id="welcomeLoading" aria-hidden="true">
+    <img src="/logo/logo 192x192.png" width="192" height="192" alt="">
+  </div>
+  <main class="container welcome pending" hidden inert>
+    <div class="welcome-hero">
+      <img class="logo" src="/logo/logo 512x512.png" width="512" height="512" alt="">
+    </div>
+    <div class="bottom-section">
+      <header class="intro">
+        <h1>Я считаю</h1>
+        <p>Задайте бюджет и срок. Я покажу, сколько можно потратить сегодня.</p>
+      </header>
+      <div class="welcome-actions">
+        <button class="primary" id="startButton">Начать</button>
+        <div class="welcome-secondary-slot" id="welcomeInstallSlot">
+          <a class="secondary" id="installPwa" href="/main.html" aria-label="Открыть демо">Открыть демо</a>
+          <button type="button" class="secondary" id="welcomeRestoreButton" data-demo-disabled hidden style="display:none!important">Восстановить из копии…</button>
+          <input type="file" disabled id="welcomeRestoreInput" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </div>
+  </main>
+  <div class="period-bottom-sheet backup-sheet" id="importConfirmModal" aria-hidden="true">
+    <div class="bottom-sheet-content" role="dialog" aria-modal="true" aria-labelledby="welcomeRestoreHeading">
+      <div class="sheet-header">
+        <div class="sheet-header-row">
+          <h2 class="bottom-sheet-title" id="welcomeRestoreHeading">Восстановление из копии</h2>
+          <button class="sheet-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        </div>
+      </div>
+      <div class="sheet-body" id="welcomeRestoreCopy"></div>
+      <div class="backup-footer"><button class="backup-primary" id="welcomeRestoreConfirm" type="button">Восстановить данные</button></div>
+    </div>
+  </div>
+</body>
+</html>

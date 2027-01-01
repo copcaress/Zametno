@@ -17,24 +17,25 @@ body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:
   </style>
   <script type="module">
 const form=document.querySelector('#openBoard'),input=document.querySelector('#url');
-const button=document.querySelector('#board'),notice=document.querySelector('#notice');
-form.addEventListener('submit',async e=>{
- e.preventDefault();if(!e.isTrusted||button.disabled)return;
+const button=document.querySelector('#board'),demo=document.querySelector('#demo'),notice=document.querySelector('#notice');
+async function open(value,isDemo=false){
+ if(button.disabled)return;
  notice.hidden=true;notice.textContent='';
  try{
-   const value=input.value.trim();
    const url=new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(value)?value:'http://'+value);
    if(!['http:','https:'].includes(url.protocol)||!['127.0.0.1','localhost','[::1]'].includes(url.hostname)||url.username||url.password)
      throw Error('Введите локальный адрес, например http://localhost:3000.');
-   button.disabled=true;button.textContent='Открываем…';
-   const response=await fetch('/api/boards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:url.href})});
+   button.disabled=true;demo.disabled=true;(isDemo?demo:button).textContent='Открываем…';
+   const response=await fetch(isDemo?'/api/demo-board':'/api/boards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(isDemo?{}:{url:url.href})});
    const data=await response.json();if(!response.ok)throw Error(data.error||'Не удалось открыть доску. Проверьте адрес и повторите.');
    location.assign(data.dashboard);
  }catch(error){
    notice.hidden=false;notice.textContent=error instanceof TypeError?'Проверьте адрес и убедитесь, что проект запущен.':error.message;
-   button.disabled=false;button.textContent='Открыть проект';
+   button.disabled=false;demo.disabled=false;button.textContent='Открыть проект';demo.textContent='Открыть демо';
  }
-});
+}
+form.addEventListener('submit',e=>{e.preventDefault();if(e.isTrusted)open(input.value.trim())});
+demo.addEventListener('click',e=>{if(e.isTrusted)open(location.origin+'/demo.html',true)});
   </script>
 </head>
 <body>
@@ -47,6 +48,7 @@ form.addEventListener('submit',async e=>{
       </label>
       <button id="board" class="ui-button" type="submit">Открыть проект</button>
     </form>
+    <button id="demo" class="ui-button" type="button" data-variant="outline">Открыть демо</button>
     <p id="notice" role="status" hidden></p>
   </main>
 </body>

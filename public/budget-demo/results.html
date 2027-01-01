@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <script src="/demo-offline.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <script>
+        document.documentElement.classList.toggle(
+            'results-history-mode',
+            new URLSearchParams(window.location.search).has('history')
+        );
+    </script>
+    <style>@view-transition { navigation: auto; }</style>
+    <meta name="theme-color" content="#141414">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="icon" type="image/png" sizes="96x96" href="/logo/logo 96x96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/logo/logo 192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/logo/logo 512x512.png">
+    <link rel="apple-touch-icon" href="/logo/logo 192x192.png">
+    <title>Итоги | Я считаю</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html {
+            min-height: 100%;
+            overflow-y: auto;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #121212;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+            min-height: 100%;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        .container {
+            max-width: none;
+            margin: 0 auto;
+            min-height: 100dvh;
+            padding: 32px 16px;
+            padding-top: calc(32px + var(--copylich-safe-area-top));
+            padding-bottom: 48px;
+            background: #121212;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* Адаптация для ПК: контент сверху, без центрирования по вертикали */
+        @media (min-width: 768px) {
+            body {
+                display: flex;
+                justify-content: center;
+                align-items: flex-start; /* контент остаётся у верхней границы */
+                min-height: 100dvh;
+            }
+
+            .container {
+                max-width: 550px;
+                width: 100%;
+                margin: 0 auto;
+                flex-shrink: 0;
+            }
+
+            .header-nav {
+                max-width: 550px;
+                width: 100%;
+                margin: 0 auto;
+            }
+        }
+
+        .results-history-mode .container {
+            padding-top: calc(56px + var(--copylich-safe-area-top) + 32px);
+        }
+
+        /* Заголовок */
+        .header {
+            margin-bottom: 32px;
+            position: relative;
+        }
+
+        .header-nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: calc(56px + var(--copylich-safe-area-top));
+            padding: 0 16px;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            background: #191919;
+            border-radius: 0 0 16px 16px;
+            padding-top: var(--copylich-safe-area-top);
+            padding-left: max(16px, calc(16px + env(safe-area-inset-left)));
+            padding-right: max(16px, calc(16px + env(safe-area-inset-right)));
+            z-index: 100;
+            transform: translateZ(0);
+            backface-visibility: hidden;
+        }
+
+        .results-history-mode .header-nav {
+            display: flex;
+        }
+
+        @media (min-width: 768px) {
+            .header-nav {
+                left: 50%;
+                right: auto;
+                margin: 0;
+                transform: translateX(-50%) translateZ(0);
+            }
+        }
+
+        .back-button {
+            background: none;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            width: var(--copylich-icon-size);
+            height: var(--copylich-icon-size);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 150ms ease, transform 150ms var(--copylich-ease-out), border-color 150ms ease, opacity 150ms ease;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            flex-shrink: 0;
+            border-radius: var(--copylich-icon-radius);
+        }
+
+        .back-button svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .back-button:active {
+            opacity: 0.7;
+        }
+
+        .header-spacer {
+            width: var(--copylich-icon-size);
+            height: var(--copylich-icon-size);
+            flex-shrink: 0;
+        }
+
+        .header-title {
+            color: #FFFFFF;
+            font-size: 32px;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        .header-subtitle {
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 400;
+            line-height: 1.5;   
+            text-align: center;
+        }
+
+        /* Секция итогов */
+        .summary-section {
+            margin-bottom: 32px;
+        }
+
+        .spent-block {
+            background: #225EC3;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 16px;
+            width: 100%;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .spent-amount {
+            color: #FFFFFF;
+            font-size: 32px;
+            font-weight: 700;
+            line-height: 1.1;
+            margin-bottom: 8px;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+
+        .spent-label {
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 400;
+
+        }
+
+        .saved-block {
+            background: #212123;
+            border-radius: 16px;
+            padding: 16px;
+            width: 100%;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        
+        .overdraft-block {
+            background: #A03A4A;
+            border-radius: 16px;
+            padding: 16px;
+            width: 100%;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+
+
+        /* Секция категорий */
+        .categories-section {
+            margin-bottom: 32px;
+        }
+
+        .categories-title {
+            color: #FFFFFF;
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 32px;
+        }
+
+        .categories-slider {
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 16px;
+            width: 100%;
+            cursor: grab;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .categories-slider.dragging {
+            cursor: grabbing;
+        }
+
+        .categories-slider.dragging .categories-track {
+            transition: none;
+        }
+
+        .categories-track {
+            display: flex;
+            gap: 16px;
+            transition: transform 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+            will-change: transform;
+        }
+
+        .category-card {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            flex-shrink: 0;
+            min-width: 0;
+            flex: 0 0 100%;
+        }
+
+        .categories-slider.dragging .category-card {
+            pointer-events: none;
+        }
+
+        .category-card-title {
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .category-items-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-height: 200px;
+            position: relative;
+        }
+        
+        /* Пустое состояние для категорий */
+        .category-empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+            text-align: center;
+            min-height: 200px;
+            width: 100%;
+        }
+        
+        /* Анимация появления элементов пустого состояния */
+        .category-empty-state-image {
+            width: 128px;
+            height: 95px;
+            margin-bottom: 12px;
+            transform: translateY(16px);
+            opacity: 0;
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+        
+        .category-empty-state-title {
+            color: #FFFFFF;
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            transform: translateY(16px);
+            opacity: 0;
+            transition: transform 0.3s ease 0.1s, opacity 0.3s ease 0.1s;
+        }
+        
+        .category-empty-state-text {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+            line-height: 1.5;
+            max-width: 280px;
+            transform: translateY(16px);
+            opacity: 0;
+            transition: transform 0.3s ease 0.2s, opacity 0.3s ease 0.2s;
+        }
+        
+        /* Показ анимации */
+        .category-empty-state.show .category-empty-state-image,
+        .category-empty-state.show .category-empty-state-title,
+        .category-empty-state.show .category-empty-state-text {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        
+        .category-empty-state-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .category-item {
+            display: flex;
+            width: 100%;
+        }
+
+        .category-button {
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            box-sizing: border-box;
+            transition: flex 0.3s ease;
+        }
+
+        .category-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        
+        .category-icon-img {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+            flex-shrink: 0;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        
+        .category-icon-text {
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        .category-name {
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 600;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .category-amount-block {
+            background: #212123;
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            min-width: 0;
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+
+        .category-amount {
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .categories-indicator {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            align-items: center;
+            margin-top: 22px;
+        }
+
+        .indicator-dot {
+            border-radius: 4px;
+            background: #212123;
+            width: 8px;
+            height: 8px;
+            position: relative;
+            transition: width 0.25s cubic-bezier(0.4, 0.0, 0.2, 1), 
+                        background-color 0.25s cubic-bezier(0.4, 0.0, 0.2, 1);
+            will-change: width, background-color;
+        }
+
+        .indicator-dot.active {
+            background: #225EC3;
+            width: 22px;
+            height: 8px;
+        }
+
+        /* Во время перетаскивания отключаем transition для мгновенного отклика */
+        .categories-slider.dragging .indicator-dot {
+            transition: none;
+        }
+
+        /* После перетаскивания включаем плавный переход */
+        .categories-slider:not(.dragging) .indicator-dot {
+            transition: width 0.25s cubic-bezier(0.4, 0.0, 0.2, 1), 
+                        background-color 0.25s cubic-bezier(0.4, 0.0, 0.2, 1);
+        }
+
+        /* Donut chart и чипсы адаптированы под проект */
+        .chart-summary-block {
+            margin-bottom: 24px;
+        }
+        .chart-section-title {
+            color: #FFFFFF;
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 24px;
+        }
+        .chart-box {
+            position: relative;
+            width: 100%;
+            max-width: 280px;
+            min-height: 280px;
+            height: 280px;
+            margin: 0 auto;
+        }
+        .categories-list-title {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 8px;
+            margin-bottom: 16px;
+        }
+        .chart-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+            width: 100%;
+        }
+        .chart-center-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: #8e8e93;
+        }
+        .chart-center-amount {
+            font-size: 26px;
+            font-weight: 700;
+            margin-top: 4px;
+            letter-spacing: -0.02em;
+            color: #FFFFFF;
+        }
+        /* Чат контекста соответствует main.html */
+        .results-context-messages {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            width: 100%;
+        }
+        .results-context-messages .date-tag {
+            position: relative;
+            background: rgba(33, 33, 35, 0.5);
+            margin: 0 auto;
+            width: fit-content;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 500;
+            text-align: center;
+            pointer-events: none;
+            border-radius: 999px;
+        }
+        .results-context-messages .date-tag-content {
+            background: rgba(33, 33, 35, 0.5);
+            border-radius: 999px;
+            padding: 6px 12px;
+            white-space: nowrap;
+        }
+        .results-context-messages .message {
+            max-width: 80%;
+            padding: 8px 16px;
+            position: relative;
+            word-wrap: break-word;
+            border-radius: 18px;
+            overflow-wrap: break-word;
+            word-break: break-word;
+            width: fit-content;
+        }
+        .results-context-messages .message.user {
+            color: #FFFFFF;
+            border-radius: 18px;
+            background: #2A2A2C;
+            font-weight: 700;
+            position: relative;
+            overflow: visible;
+            width: fit-content;
+            max-width: 100%;
+            display: flex;
+            align-items: center;
+            padding: 8px 16px;
+        }
+        .results-context-messages .message.user.with-comment {
+            flex-direction: column;
+            align-items: flex-start;
+            max-width: 230px;
+        }
+        .results-context-messages .message.user.with-comment .amount-container {
+            display: flex;
+            align-items: center;
+        }
+        .results-context-messages .message.user.with-category {
+            background: var(--category-color, #2A2A2C);
+            color: var(--category-foreground, #fff);
+        }
+        .results-context-messages .message.user.with-category :is(.income-plus, .expense-minus, .transaction-comment) {
+            color: inherit;
+        }
+        .results-context-messages .message.user.income.with-category {
+            background: var(--category-color, #2A2A2C);
+        }
+        .results-context-messages .message-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            margin-left: auto;
+            overflow: visible;
+        }
+        .results-context-messages .income-plus,
+        .results-context-messages .expense-minus {
+            color: #FFFFFF;
+            font-weight: 700;
+            margin-right: 4px;
+        }
+        .results-context-messages .transaction-comment {
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 400;
+            margin-top: 8px;
+            padding: 0;
+            line-height: 1.4;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            width: 100%;
+        }
+        .chips-container {
+            display: flex;
+            flex-direction: row;
+            align-items: stretch;
+            gap: 12px;
+            width: 100%;
+            margin-top: 24px;
+            margin-bottom: 24px;
+            box-sizing: border-box;
+        }
+        .chip {
+            width: 100%;
+            min-width: 0;
+            background: #212123;
+            color: #FFFFFF;
+            border-radius: 16px;
+            padding: 16px 14px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            transition: background-color 0.15s ease, transform 0.1s ease;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            text-align: center;
+            box-sizing: border-box;
+        }
+        .chip:active { transform: scale(0.98); }
+        .chip.selected { background: #225EC3; }
+        /* Сообщения-контекст по категории */
+        .message-bubble {
+            background: #252527;
+            padding: 14px 18px;
+            border-radius: 20px 20px 20px 4px;
+            font-size: 15px;
+            line-height: 1.5;
+            margin-bottom: 10px;
+            color: #FFFFFF;
+            animation: popIn 0.3s ease-out;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.95) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .export-btn .export-icon {
+            width: 20px;
+            height: 20px;
+            filter: brightness(0) invert(1);
+        }
+
+        .actions-divider {
+            height: 1px;
+            background: #2A2B2E;
+            margin-bottom: 32px;
+            width: 100%;
+            border: 0;
+        }
+
+        .actions-text {
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 400;
+            line-height: 1.5;
+            margin-bottom: 32px;
+            text-align: center;
+        }
+
+        .action-button {
+            background: #212123;
+            border: none;
+            border-radius: 16px;
+            padding: 16px;
+            width: 100%;
+            text-align: left;
+            margin-bottom: 16px;
+            cursor: pointer;
+            transition: background-color 150ms ease, transform 150ms var(--copylich-ease-out), border-color 150ms ease, opacity 150ms ease;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        .action-button:active {
+            transform: scale(0.98);
+        }
+
+        .action-button.secondary {
+            background: #212123;
+        }
+
+        .action-button.secondary:active {
+            background: #2A2A2C;
+        }
+
+        .action-button.selected {
+            background: #225EC3;
+            color: #FFFFFF;
+        }
+
+        .action-button.selected:active {
+            background: #1B4EA4;
+        }
+
+        .action-button.secondary.selected {
+            background: #225EC3;
+        }
+
+        .action-button.secondary.selected:active {
+            background: #1B4EA4;
+        }
+
+        .action-button.secondary.export-btn {
+            background: #2A2A2C;
+            border: 1px solid #2A2B2E;
+            color: #fff;
+            height: 64px;
+            border-radius: 32px;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            transition: background-color 150ms ease, transform 150ms var(--copylich-ease-out), border-color 150ms ease, opacity 150ms ease;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        .action-button.secondary.export-btn:active {
+            background: #323234;
+        }
+
+        .action-button-title {
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            line-height: 1.2;
+        }
+
+        .action-button-description {
+            color: #FFFFFF;
+            font-size: 14px;
+            font-weight: 400;
+            line-height: 1.4;
+        }
+
+        .continue-button {
+            background: #225EC3;
+    color: #ffffff;
+    border: none;
+    border-radius: 50px;
+    padding: 22px 26px;
+    font-size: 16px;
+    font-weight: 600;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    width: 100%;
+    transition: background-color 150ms ease, transform 150ms var(--copylich-ease-out);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    margin-top: 6px;
+        }
+
+        .continue-button:active {
+            background: #1B4EA4;
+            transform: scale(0.98);
+        }
+
+        .continue-button:disabled {
+            background: #1F2226;
+            color: #6B7A8A;
+            cursor: not-allowed;
+        }
+
+        /* Bottom sheet периода соответствует main.html */
+        .period-bottom-sheet { position: fixed; max-width: none; inset: 0; margin-inline: auto; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: none; z-index: 4500; opacity: 0; transition: opacity 260ms ease; }
+        .period-bottom-sheet.show:not([data-sheet-layer]) { display: block; opacity: 1; }
+        .bottom-sheet-content { position: absolute; bottom: 0; left: 0; right: 0; background: #1E1E1E; border-radius: 20px 20px 0 0; padding: 0; max-height: 88vh; display: flex; flex-direction: column; transform: translateY(calc(100% + 22px)); transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease; box-shadow: 0 -20px 40px rgba(0,0,0,0.4); overscroll-behavior: contain; opacity: 1; }
+        .sheet-header { position: sticky; top: 0; z-index: 1; background: linear-gradient(#1E1E1E, #1E1E1E); padding: 0 18px 12px; }
+        .sheet-header-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+        .bottom-sheet-title { color: #fff; font-size: 18px; font-weight: 700; text-align: center; flex: 1; }
+        .sheet-body { padding: 0 18px 12px; overflow: auto; }
+        .calendar-container { margin-top: 24px; }
+        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .calendar-nav { background: #212123; border: 1px solid #2A2B2E; color: #fff; font-size: 18px; cursor: pointer; padding: 8px; border-radius: var(--copylich-icon-radius); transition: background-color 150ms ease, transform 150ms var(--copylich-ease-out), border-color 150ms ease, opacity 150ms ease; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        .calendar-nav:active { background: rgba(255, 255, 255, 0.2); }
+        .calendar-nav img { width: 20px; height: 20px; filter: brightness(0) invert(1); }
+        .calendar-title { color: #fff; font-size: 16px; font-weight: 600; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 20px; }
+        .calendar-day-header { color: #6B7A8A; font-size: 14px; font-weight: 500; text-align: center; padding: 8px 0; }
+        .calendar-day { background: transparent; border: 0; border-radius: var(--copylich-icon-radius); padding: 10px 0; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; text-align: center; position: relative; z-index: 1; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        .calendar-day:active { opacity: 0.9; }
+        .calendar-day.selected { background: #225EC3; color: #FFFFFF; }
+        .calendar-day.in-range { background: rgba(34, 94, 195, 0.18); color: #fff; }
+        .calendar-day.other-month { color: #6B7A8A; opacity: 0.5; }
+        .calendar-day.today { 
+            background: rgba(34, 94, 195, 0.18) !important; 
+            outline: 2px solid #225EC3; 
+            outline-offset: -2px; 
+        }
+        .calendar-day.today.selected {
+            background: rgba(34, 94, 195, 0.18) !important;
+        }
+        .calendar-day.disabled { opacity: 0.3; cursor: not-allowed; background: #2A2A2A; }
+
+        .bottom-sheet-actions { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 12px 18px calc(12px + var(--copylich-safe-area-bottom)); background: linear-gradient(180deg, rgba(30,30,30,0) 0%, #1E1E1E 24%, #1E1E1E 100%); flex-direction: column; }
+        .bottom-sheet-button { flex: 1; background: #225EC3; color: #fff; border: none; border-radius: 50px; padding: 22px 26px; font-size: 16px; font-weight: 600; font-family: 'Inter', sans-serif; cursor: pointer; transition: background-color 150ms ease, transform 150ms var(--copylich-ease-out), border-color 150ms ease, opacity 150ms ease; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        .bottom-sheet-button:active { background: #2D5A7A; transform: scale(0.98); }
+        .bottom-sheet-button.secondary { background: #212123; border: 1px solid #2A2B2E; color: #fff; }
+        .bottom-sheet-button.secondary:active { background: #2A3A4A; transform: scale(0.98); }
+        .bottom-sheet-button:disabled { background: #1F2226; color: #6B7A8A; cursor: not-allowed; opacity: 0.6; }
+        .bottom-sheet-button:disabled:active { background: #1F2226; transform: none; }
+
+        @media (min-width: 768px) {
+            .period-bottom-sheet { max-width: 550px; }
+        }
+    </style>
+  <script type="module" crossorigin src="/app/results.js"></script>
+  <link rel="modulepreload" crossorigin href="/app/db.js">
+  <link rel="modulepreload" crossorigin href="/app/service.js">
+  <link rel="modulepreload" crossorigin href="/app/haptics.js">
+  <link rel="modulepreload" crossorigin href="/app/sheet-motion.js">
+  <link rel="modulepreload" crossorigin href="/app/sheet.js">
+  <link rel="modulepreload" crossorigin href="/app/number-motion.js">
+  <link rel="modulepreload" crossorigin href="/app/calendar-title-motion.js">
+  <link rel="modulepreload" crossorigin href="/app/emoji.js">
+  <link rel="modulepreload" crossorigin href="/app/service2.js">
+  <link rel="modulepreload" crossorigin href="/app/file-transfer.js">
+  <link rel="stylesheet" crossorigin href="/app/motion4.css">
+  <link rel="stylesheet" crossorigin href="/app/motion9.css">
+  <link rel="stylesheet" crossorigin href="/app/motion12.css">
+  <link rel="stylesheet" crossorigin href="/app/motion2.css">
+  <link rel="stylesheet" crossorigin href="/app/motion6.css">
+  <link rel="stylesheet" crossorigin href="/app/motion8.css">
+  <link rel="stylesheet" crossorigin href="/app/motion11.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Навигация (только при просмотре из истории) -->
+        <div class="header-nav" id="headerNav">
+            <button class="back-button" aria-label="Назад к истории" onclick="goBackToHistory()">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M19 12H5M12 19L5 12L12 5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </button>
+            <div class="header-spacer"></div>
+        </div>
+
+        <!-- Заголовок -->
+        <div class="header" id="header">
+            <h1 class="header-title">Итоги периода</h1>
+            <p class="header-subtitle">Период завершён</p>
+        </div>
+
+        <div class="result-decision">
+        <section class="result-overview" aria-labelledby="resultOutcomeCopy">
+            <p class="result-overview-copy" id="resultOutcomeCopy">Подводим итог периода…</p>
+            <p class="result-overview-amount" id="resultOutcomeAmount" aria-live="polite">—</p>
+            <div class="result-progress-caption" id="resultProgressCaption">…</div>
+            <p class="result-backup-note" id="resultBackupNote" hidden>Итоги по сохранённым данным. Часть расходов могла не сохраниться.</p>
+        </section>
+
+        <!-- Основной следующий шаг расположен до подробной аналитики. -->
+        <section class="actions-section" aria-labelledby="nextPeriodTitle">
+            <h2 class="actions-title" id="nextPeriodTitle">Что дальше?</h2>
+            <div class="results-next-actions" aria-live="polite">
+                <button class="results-next-action results-next-action-primary" id="continueActionBtn" type="button" onclick="proceedWithAction()" hidden>
+                    <span class="results-next-action-copy">
+                        <span class="action-button-title">Продолжить с остатком</span>
+                        <span class="action-button-description" id="continueActionDescription">Новый бюджет …</span>
+                    </span>
+                    <svg class="results-next-action-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+                <button class="results-next-action" id="restartDefaultButton" type="button" onclick="openSettings()">
+                    <span class="results-next-action-copy">
+                        <span class="action-button-title">Начать заново</span>
+                        <span class="action-button-description" id="restartProposal">…</span>
+                    </span>
+                    <svg class="results-next-action-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+            </div>
+        </section>
+
+        </div>
+
+        <!-- Chart + Chips + Список категорий -->
+        <div class="chart-summary-block">
+            <div class="chart-section-heading">
+                <h2 class="chart-section-title">Куда ушли деньги</h2>
+                <p class="chart-section-description">Структура операций за завершённый период</p>
+            </div>
+            <div class="chips-container">
+                <button type="button" id="chip-expenses" class="chip selected" aria-pressed="true" onclick="switchChartMode('expenses', event)">Траты</button>
+                <button type="button" id="chip-income" class="chip" aria-pressed="false" onclick="switchChartMode('income', event)">Доходы</button>
+            </div>
+            <div class="chart-box">
+                <canvas id="mainChart"></canvas>
+                <div class="chart-center">
+                    <div id="centerLabel" class="chart-center-label">Сумма</div>
+                    <div id="centerAmount" class="chart-center-amount">0 ₽</div>
+                </div>
+            </div>
+            <h3 class="categories-list-title">Категории</h3>
+            <div id="categoriesList"></div>
+        </div>
+
+        <!-- Экспорт -->
+        <button id="exportCsv" class="action-button secondary export-btn">
+            <img src="/logo/icons/export.svg" alt="" class="export-icon">
+            Экспортировать в таблицу
+        </button>
+        
+        <!-- Тот же компактный редактор бюджета и срока, что используется в главных Настройках. -->
+        <div class="settings-edit-modal new-period-screen" id="settingsScreen" aria-hidden="true">
+          <div class="settings-edit-modal-overlay"></div>
+          <div class="settings-edit-modal-content new-period-panel" role="dialog" aria-modal="true" aria-labelledby="newPeriodEditorTitle">
+            <div class="settings-edit-modal-header">
+                <h2 class="settings-edit-modal-title" id="newPeriodEditorTitle" data-budget-sheet-title>Новый период</h2>
+                <button class="settings-edit-modal-close" type="button" data-budget-sheet-back onclick="closeSettingsScreen()" aria-label="Закрыть">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </div>
+            <section class="budget-sheet-step show" data-budget-step="edit" data-budget-title="Новый период">
+                <div class="settings-edit-modal-body new-period-body">
+                <p class="new-period-error" id="newPeriodError" role="alert" hidden>Введите бюджет больше нуля</p>
+                <div class="settings-edit-section" id="settingsAmountBlock" role="button" tabindex="0">
+                    <div class="settings-edit-sub" id="settingsPerDay">1 000 ₽ в день</div>
+                    <div class="settings-edit-amount-row" id="settingsAmountRow">
+                        <div class="settings-edit-amount-container">
+                                <input class="settings-edit-amount-input settings-amount-input" id="settingsAmountInput" type="text" inputmode="decimal" autocomplete="off" aria-label="Сумма нового бюджета">
+                                <div class="settings-edit-number-display" id="settingsNumberDisplay"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-edit-section">
+                    <button class="settings-edit-period-button" id="settingsPeriodButton" type="button">
+                        <img class="settings-period-card-icon" src="/logo/icons/solar-calendar-minimalistic-bold.svg" alt="" aria-hidden="true">
+                        <span class="settings-period-card-title-group">
+                            <span class="settings-period-card-title">Период</span>
+                        </span>
+                        <span class="settings-period-card-copy">
+                            <span class="settings-period-card-value" id="settingsPeriodValue">30 дней</span>
+                            <span class="settings-period-card-detail" id="settingsPeriodDetail">до 30 сентября</span>
+                        </span>
+                        <svg class="settings-period-card-chevron" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M9 5L15 12L9 19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="settings-edit-modal-actions">
+                <button class="bottom-sheet-button" id="newPeriodStartButton" type="button" onclick="showSaveConfirmation()">Начать новый период</button>
+            </div>
+            </section>
+            <section class="budget-sheet-step calendar-bottom-sheet" id="periodSheet" data-budget-step="period" data-budget-title="Выберите период" hidden inert>
+                <div class="sheet-body" id="periodInlineBody">
+                        <!-- Календарь -->
+                        <div class="calendar-container" id="calendarContainer">
+                            <div class="calendar-header" role="group" aria-label="Навигация по месяцам">
+                                <button class="calendar-nav" id="prevMonth" aria-label="Предыдущий месяц">
+                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 6L8.5 12L14.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </button>
+                                <div class="calendar-title"><span id="calendarTitle" aria-live="polite" aria-atomic="true"></span></div>
+                                <button class="calendar-nav" id="nextMonth" aria-label="Следующий месяц">
+                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.5 6L15.5 12L9.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </button>
+                            </div>
+                            <div class="calendar-grid" id="calendarGrid">
+                                <!-- Календарь будет сгенерирован динамически -->
+                            </div>
+                        </div>
+                    </div>
+                <div class="bottom-sheet-actions" role="group" aria-label="Действия">
+                        <button class="bottom-sheet-button" id="confirmPeriodButton">Выбрать</button>
+                    </div>
+            </section>
+            <section class="budget-sheet-step budget-warning-step" id="saveWarningBottomSheet" data-budget-step="warning" data-budget-title="Всё готово к новому периоду" hidden inert>
+                <p class="save-warning-message">
+                            После запуска вы начнёте новый бюджет с чистого листа, а завершённый период останется в истории
+                        </p>
+                <div class="save-warning-actions" role="group" aria-label="Действия">
+                        <button class="save-warning-button confirm" onclick="confirmSaveSettings()">Начать новый период</button>
+                    </div>
+            </section>
+          </div>
+        </div>
+    </div>
+
+</body>
+</html>

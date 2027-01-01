@@ -15,7 +15,7 @@ test('actual breakpoint render, detection, clean control, agent report and live 
  let browser;
  try {
   for(let i=0;i<50;i++){if(await fetch(origin).then(r=>r.ok).catch(()=>false))break;await sleep(100)}
-  const launch=await fetch(origin+'/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:'demo',min:599,max:775})});
+  const launch=await fetch(origin+'/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:'fixture',min:599,max:775})});
   assert.equal(launch.status,202);const {id}=await launch.json();
   let job;for(let i=0;i<160;i++){job=await fetch(origin+'/api/run/'+id).then(r=>r.json());if(job.status!=='running')break;await sleep(500)}
   assert.equal(job.status,'done');assert.ok(job.breakpoints.includes(768));assert.ok(job.breakpoints.includes(769));
@@ -34,19 +34,19 @@ test('actual breakpoint render, detection, clean control, agent report and live 
   assert.equal(await page.locator('#run,.results,.tile,#export').count(),0);
   assert.equal(await page.locator('a[href*="review"]').count(),0);
   await page.fill('#url','https://example.com');await page.click('#board');assert.match(await page.locator('#notice').innerText(),/локальный адрес/);
-  await page.fill('#url',origin+'/demo.html');await page.click('#board');
+  await page.click('#demo');
   await page.waitForFunction(()=>document.querySelectorAll('article.ready').length===15);
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   assert.match(page.url(),/board\.html/);
   await page.screenshot({path:'.lab-dev/cleanup-review/board-chromium-1440.png'});
-  const clean=await scan(browser,origin+'/demo.html?clean=1',768,1024);assert.ok(!clean.issues.some(i=>i.code==='overflow'));
+  const clean=await scan(browser,origin+'/layout-fixture.html?clean=1',768,1024);assert.ok(!clean.issues.some(i=>i.code==='overflow'));
   const w=await webkit.launch();try{
-   const result=await scan(w,origin+'/demo.html',768,1024);assert.equal(result.viewport.width,768);assert.ok(result.issues.some(i=>i.code==='overflow'));
+   const result=await scan(w,origin+'/layout-fixture.html',768,1024);assert.equal(result.viewport.width,768);assert.ok(result.issues.some(i=>i.code==='overflow'));
    const manual=await w.newPage({viewport:{width:390,height:844}});await manual.goto(origin);
    assert.equal(await manual.locator('html').getAttribute('data-theme'),'dark');
    await manual.screenshot({path:'.lab-dev/cleanup-review/launcher-webkit-390.png'});
    assert.equal(await manual.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-   await manual.fill('#url',origin+'/demo.html');await manual.click('#board');
+   await manual.click('#demo');
    await manual.waitForFunction(()=>document.querySelectorAll('article.ready').length===15);
    assert.match(manual.url(),/board\.html/);await manual.screenshot({path:'.lab-dev/cleanup-review/board-webkit-390.png'});await manual.close();
   }finally{await w.close()}

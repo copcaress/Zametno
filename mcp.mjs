@@ -23,7 +23,7 @@ const idSchema=z.string().regex(/^[a-f0-9]{16}$/);
 const width=z.number().int().min(240).max(2560);
 const height=z.number().int().min(320).max(2160);
 const engine=z.enum(['chromium','webkit']);
-const urlSchema=z.string().max(2048).describe('Explicit HTTP(S) URL of a page the user wants tested, or demo/clean.');
+const urlSchema=z.string().max(2048).describe('Explicit HTTP(S) URL of a page the user wants tested, or demo/fixture (layout test), clean (fixed fixture), budget-demo (live workspace only).');
 const result=(data,extra=[])=>({content:[{type:'text',text:JSON.stringify(data,null,2)},...extra]});
 // Portable MCP clients receive the same safety/workflow guidance even when
 // their host does not discover the bundled Agent Skills.
@@ -47,7 +47,8 @@ async function api(path,body){
   return r.json();
 }
 function normalizeURL(input){
-  if(['demo','clean'].includes(input))return origin+'/demo.html'+(input==='clean'?'?clean=1':'');
+  if(input==='demo')return origin+'/demo.html';
+  if(['fixture','clean'].includes(input))return origin+'/layout-fixture.html'+(input==='clean'?'?clean=1':'');
   const u=new URL(input);
   if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('Only explicit HTTP(S) URLs without credentials.');
   return u.href;
@@ -95,7 +96,7 @@ tool('compare_reports','Compare detected responsive issue identities (code, sele
   return result({before:b.id,after:c.id,comparedWidths:shared,visualReviewURLTemplate:origin+'/review?kind=vision&before='+b.id+'&after='+c.id+'&width={width}',beforeURL:b.params.url,afterURL:c.params.url,urlWarning:b.params.url!==c.params.url?'URLs differ; verify they represent the same screen.':undefined,newCount:added.length,resolvedCount:resolved.length,persistentCount:x.size-resolved.length,new:added.slice(0,100),resolved:resolved.slice(0,100)});
 });
 tool('inspect_viewport','Open an exact viewport in an isolated browser. Inspect real DOM computed layout, optional selector, CSS breakpoints, accessibility with axe-core, metadata, JS errors and load-time metrics. Screenshot optional and needs explicit permission to share original pixels. Does not click, submit or reuse browser credentials. Touch mode is emulated, not a physical device.',{url:urlSchema,width,height:height.optional(),engine:engine.optional(),dark:z.boolean().optional(),reducedMotion:z.boolean().optional(),touch:z.boolean().optional(),dpr:z.number().min(1).max(3).optional(),selector:z.string().min(1).max(500).optional(),accessibility:z.boolean().optional(),screenshot:z.boolean().optional()},readOnly,async a=>{
-  const url=normalizeURL(a.url);if(['demo','clean'].includes(a.url))await ensure();
+  const url=normalizeURL(a.url);if(['demo','fixture','clean'].includes(a.url))await ensure();
   const browser=await engines[a.engine??'chromium'].launch({headless:true});
   try{
     const ctx=await browser.newContext({viewport:{width:a.width,height:a.height??heightFor(a.width)},deviceScaleFactor:a.dpr??1,hasTouch:a.touch??false,isMobile:a.touch??false,colorScheme:a.dark?'dark':'light',reducedMotion:a.reducedMotion===false?'no-preference':'reduce',acceptDownloads:false});
@@ -128,7 +129,7 @@ tool('visual_diff','Pixel compare two saved viewport screenshots at identical wi
 });
 const interactionStep=z.object({action:z.enum(['click','hover','fill','scroll','assert_visible','assert_hidden','assert_text']),selector:z.string().min(1).max(500).optional(),value:z.string().max(1000).optional(),y:z.number().int().min(-10000).max(10000).optional()});
 tool('test_interaction','Replay explicit UI interaction steps against a LOCAL dev/test page at several exact widths, with independent clean browser sessions. Localhost/127.0.0.1 only; blocks non-GET network requests, WebSockets and external document navigation; no real credentials or production writes. Use only synthetic input. Checks visible/hidden/text, logs per-step failures, audits final layout. Optional final screenshots require explicit permission to share original pixels.',{url:urlSchema,widths:z.array(width).min(1).max(6),height:height.optional(),engine:engine.optional(),dark:z.boolean().optional(),touch:z.boolean().optional(),steps:z.array(interactionStep).min(1).max(12),screenshot:z.boolean().optional()},localWrite,async a=>{
-  const url=normalizeURL(a.url);if(['demo','clean'].includes(a.url))await ensure();
+  const url=normalizeURL(a.url);if(['demo','fixture','clean'].includes(a.url))await ensure();
   const target=new URL(url);if(!['localhost','127.0.0.1','[::1]'].includes(target.hostname))throw Error('Interaction replay is restricted to local dev pages');
   for(const s of a.steps){if(s.action!=='scroll'&&!s.selector)throw Error('Selector required for '+s.action);if(['fill','assert_text'].includes(s.action)&&s.value===undefined)throw Error('Value required for '+s.action)}
   const browser=await engines[a.engine??'chromium'].launch({headless:true}),viewports=[],extra=[];
@@ -271,10 +272,10 @@ tool('get_live_state','Recover the exact dashboard URL for an existing browser-b
 });
 tool('reveal_live_finding','Focus the affected browser pane and show the selected DOM finding. May scroll the page.',{id:idSchema,findingId:z.string().max(64)},localWrite,async a=>result(await api('/api/boards/'+a.id+'/reveal',{findingId:a.findingId})));
 tool('open_live_workspace','Create one local dev dashboard. Returns exact dashboard URL and id first. Browser mode uses a dynamic board port; prefer open:false if the host can open the returned URL itself. Recover the same link with get_live_state(id), not a duplicate workspace. Default 15 live iframe CSS viewports; opt-in mirroring. Classic mode for custom panes or blocked framing. Test data only.',{hostMode:z.enum(['classic','browser']).optional(),count:z.number().int().min(1).max(15).optional(),url:urlSchema,project:z.string().max(100).optional(),panes:z.array(z.object({preset:z.enum(['iphone','android','tablet','laptop','desktop']),label:z.string().max(60).optional(),width:width.optional(),height:height.optional(),engine:engine.optional(),dark:z.boolean().optional(),touch:z.boolean().optional(),dpr:z.number().min(.5).max(4).optional()})).min(1).max(4).optional(),open:z.boolean().optional()},localWrite,async a=>{
-  const url=normalizeURL(a.url);const u=new URL(url);if(!['localhost','127.0.0.1','[::1]'].includes(u.hostname))throw Error('Live workspace is only for local dev/test servers');
+  const demo=['demo','budget-demo'].includes(a.url)?await api('/api/demo'):null;const url=demo?.url??normalizeURL(a.url);const u=new URL(url);if(!['localhost','127.0.0.1','[::1]'].includes(u.hostname))throw Error('Live workspace is only for local dev/test servers');
   if(a.hostMode==='browser'&&a.panes)throw Error('Use count for browser mode or panes for classic mode');
   if(a.hostMode!=='classic'&&!a.panes){
-    const ws=await api('/api/boards',{url,project:a.project,count:a.count});
+    const ws=await api('/api/boards',{url,project:a.project??demo?.project,count:a.count});
     let opened=false;
     if(a.open!==false&&!process.env.ZAMETNO_TEST_ORIGIN){
       try{opened=await openBrowser(ws.dashboard)}catch{}
@@ -283,7 +284,7 @@ tool('open_live_workspace','Create one local dev dashboard. Returns exact dashbo
     return {...result(data),structuredContent:data};
   }
   if(a.count!==undefined)throw Error('count requires browser mode');
-  const ws=await api('/api/live',{url,project:a.project,panes:a.panes});const dashboard=origin+'/live.html?id='+ws.id;
+  const ws=await api('/api/live',{url,project:a.project??demo?.project,panes:a.panes});const dashboard=origin+'/live.html?id='+ws.id;
   let opened=false;if(a.open!==false&&!process.env.ZAMETNO_TEST_ORIGIN){try{opened=await openBrowser(dashboard)}catch{}}
   const data={id:ws.id,dashboard,project:ws.project,url:ws.url,opened,next:'Show the exact dashboard link or open it with an authorized local browser. Keep the dev server running. The opened flag does not confirm readiness.',panes:ws.panes};
   return {...result(data),structuredContent:data};

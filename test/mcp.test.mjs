@@ -95,21 +95,21 @@ test('MCP protocol, tool discovery, responsive scan, screenshot, inspection, and
       }finally{if(reviewer)await reviewer.close()}
     }
   }finally{await ui.close();site.close()}
-  const before=await audit('demo');
+  const before=await audit('fixture');
   assert.ok(before.issues.some(i=>i.code==='overflow'&&i.widths.includes(768)&&i.widths.includes(769)));
   const shot=await tool('get_screenshot',{id:before.id,width:768});assert.equal(shot.content[1].mimeType,'image/jpeg');assert.ok(shot.content[1].data.length>500);
-  const el=await tool('inspect_viewport',{url:'demo',width:768,selector:'.grid',accessibility:true,screenshot:true});
+  const el=await tool('inspect_viewport',{url:'fixture',width:768,selector:'.grid',accessibility:true,screenshot:true});
   assert.equal(el.data.viewport.width,768);assert.ok(el.data.element.rect.width>768);assert.ok(Array.isArray(el.data.accessibility.violations));assert.equal(el.content[1].type,'image');
-  const safari=await tool('inspect_viewport',{url:'demo',width:390,height:844,engine:'webkit',touch:true,dpr:2,accessibility:true});assert.equal(safari.data.engine,'webkit');assert.equal(safari.data.viewport.width,390);
+  const safari=await tool('inspect_viewport',{url:'fixture',width:390,height:844,engine:'webkit',touch:true,dpr:2,accessibility:true});assert.equal(safari.data.engine,'webkit');assert.equal(safari.data.viewport.width,390);
   const after=await audit('clean');const diff=(await tool('compare_reports',{before:before.id,after:after.id})).data;
   assert.ok(diff.resolvedCount>0);assert.equal(diff.newCount,0);assert.ok(diff.comparedWidths.includes(768));
   const visual=await tool('visual_diff',{before:before.id,after:after.id,width:768});assert.ok(visual.data.changedPixels>0);assert.equal(visual.content[1].mimeType,'image/png');
   const same=await tool('visual_diff',{before:before.id,after:before.id,width:768});assert.equal(same.data.changedPixels,0);
-  const journey=await tool('test_interaction',{url:'demo',widths:[390,768],steps:[{action:'assert_visible',selector:'.grid'},{action:'scroll',y:300},{action:'assert_visible',selector:'.grid'}]});assert.ok(journey.data.viewports.every(v=>v.passed));
+  const journey=await tool('test_interaction',{url:'fixture',widths:[390,768],steps:[{action:'assert_visible',selector:'.grid'},{action:'scroll',y:300},{action:'assert_visible',selector:'.grid'}]});assert.ok(journey.data.viewports.every(v=>v.passed));
   const external=await client.callTool({name:'test_interaction',arguments:{url:'https://example.com',widths:[390],steps:[{action:'scroll'}]}});assert.equal(external.isError,true);
   const live=await tool('open_live_workspace',{url:origin+'/live-fixture.html',project:'Test',panes:[{preset:'iphone'}],open:false});assert.ok(live.data.dashboard.includes('/live.html?id='));
   const close=await fetch(origin+'/api/live/'+live.data.id+'/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'close-workspace'})});assert.ok(close.ok);
-  const board=(await tool('open_live_workspace',{url:'demo',open:false})).data;
+  const board=(await tool('open_live_workspace',{url:'fixture',open:false})).data;
   assert.equal(board.panes.length,15);
   const browser=await chromium.launch();
   try{

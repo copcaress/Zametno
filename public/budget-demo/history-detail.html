@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <script src="/demo-offline.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <style>@view-transition { navigation: auto; }</style>
+    <link rel="icon" type="image/png" sizes="96x96" href="/logo/logo 96x96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/logo/logo 192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/logo/logo 512x512.png">
+    <link rel="apple-touch-icon" href="/logo/logo 192x192.png">
+    <title>История трат | Я считаю</title>
+    <meta name="theme-color" content="#121212">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overscroll-behavior: none;
+            overscroll-behavior-y: none;
+            touch-action: pan-y;
+            -webkit-text-size-adjust: 100%;
+            min-height: 100vh;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #121212;
+        }
+
+        .container {
+            max-width: 100%;
+            padding: 0;
+            position: relative;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            background: transparent;
+            width: 100%;
+            overflow: hidden;
+            overscroll-behavior: none;
+            overscroll-behavior-y: none;
+            transform: translateZ(0);
+            backface-visibility: hidden;
+            transition: opacity 280ms cubic-bezier(0.32, 0.72, 0, 1), 
+                        transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+            gap: 0;
+        }
+
+        /* Анимация входа при переходе из history */
+        .container.page-enter {
+            opacity: 0;
+            transform: translateX(100%);
+        }
+
+        .container.page-enter.is-visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* Анимация выхода при возврате в history */
+        .container.page-exit {
+            opacity: 0;
+            transform: translateX(-100%);
+            transition: opacity 280ms cubic-bezier(0.32, 0.72, 0, 1), 
+                        transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .container.page-enter,
+            .container.page-exit {
+                transition: none;
+            }
+        }
+
+         /* Адаптация для ПК */
+         @media (min-width: 768px) {
+            body {
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
+
+            .container {
+                max-width: 550px;
+                width: 100%;
+                margin: 0 auto;
+            }
+        }
+
+        /* Первый хедер - стандартный */
+        .header {
+            flex-shrink: 0;
+            position: sticky;
+            top: 0;
+            height: calc(56px + var(--copylich-safe-area-top));
+            padding: 0 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #191919;
+            padding-top: var(--copylich-safe-area-top);
+            padding-left: max(16px, calc(16px + env(safe-area-inset-left)));
+            padding-right: max(16px, calc(16px + env(safe-area-inset-right)));
+            transform: translateZ(0);
+            backface-visibility: hidden;
+            z-index: 10;
+            margin-bottom: 0;
+        }
+
+        .header-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            gap: 2px;
+        }
+
+        .back-button {
+            background: none;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 150ms ease;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            flex-shrink: 0;
+            position: absolute;
+            left: max(16px, calc(16px + env(safe-area-inset-left)));
+        }
+
+        .back-button svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .header-title {
+            color: #FFFFFF;
+            font-size: 18px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .header-subtitle {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 14px;
+            font-weight: 400;
+            text-align: center;
+        }
+
+        /* Второй хедер - с итогами периода */
+        .header-results {
+            flex-shrink: 0;
+            height: 56px;
+            padding: 0 16px;
+            margin: 0;
+            margin-top: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: url('/logo/back.webp');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            border-radius: 0 0 16px 16px;
+            transform: translateZ(0);
+            backface-visibility: hidden;
+            z-index: 9;
+            overflow: hidden;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            position: relative;
+            line-height: 0;
+        }
+
+        .header-results::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0);
+            border-radius: 0 0 16px 16px;
+            transition: opacity 140ms ease;
+            pointer-events: none;
+        }
+
+
+        .header-results-content {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .header-results-title {
+            color: #FFFFFF;
+            font-size: 18px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .header-results-arrow {
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .header-results-arrow svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        /* Блок сообщений */
+        .messages-container {
+            flex: 1;
+            padding: 16px;
+            padding-top: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: #141414;
+            scroll-behavior: smooth;
+            overscroll-behavior: contain;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding-left: max(18px, calc(18px + env(safe-area-inset-left)));
+            padding-right: max(18px, calc(18px + env(safe-area-inset-right)));
+            margin-left: calc(-1 * env(safe-area-inset-left));
+            margin-right: calc(-1 * env(safe-area-inset-right));
+            -webkit-overflow-scrolling: touch;
+            transform: translateZ(0);
+            backface-visibility: hidden;
+        }
+
+        .messages-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Date tag стили */
+        .date-tag {
+            position: relative;
+            background: rgba(33, 33, 35, 0.5);
+            margin: 8px auto 4px auto;
+            width: fit-content;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 500;
+            text-align: center;
+            opacity: 1;
+            pointer-events: none;
+            border-radius: 999px;
+        }
+
+        .date-tag-content {
+            background: rgba(33, 33, 35, 0.5);
+            border-radius: 999px;
+            padding: 6px 12px;
+            white-space: nowrap;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 8px 16px;
+            position: relative;
+            word-wrap: break-word;
+            border-radius: 18px;
+            overflow-wrap: break-word;
+            word-break: break-word;
+            width: fit-content;
+        }
+
+        .message.app {
+            background: #2A2A2C;
+            color: #FFFFFF;
+            border-radius: 18px;
+            width: fit-content;
+            max-width: 230px;
+        }
+
+        .message.user {
+            color: #FFFFFF;
+            border-radius: 18px;
+            background: #2A2A2C;
+            font-weight: 700;
+            position: relative;
+            overflow: visible;
+            width: fit-content;
+            max-width: 100%;
+            display: flex;
+            align-items: center;
+            padding: 8px 16px;
+        }
+
+        .message.user.with-comment {
+            color: #FFFFFF;
+            border-radius: 18px;
+            background: #2A2A2C;
+            font-weight: 700;
+            position: relative;
+            overflow: visible;
+            width: fit-content;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 8px 16px;
+            max-width: 230px;
+        }
+
+        .message.user.with-comment .amount-container {
+            display: flex;
+            align-items: center;
+        }
+
+        .message.user.with-category {
+            background: var(--category-color, #2A2A2C);
+            border-radius: 18px;
+        }
+
+        .message.user.without-category {
+            background: #2A2A2C;
+        }
+
+        .message.user.income {
+            background: #2A2A2C;
+        }
+
+        .message.user.income.with-category {
+            background: var(--category-color, #2A2A2C);
+        }
+
+        .income-plus {
+            color: #FFFFFF;
+            font-weight: 700;
+            margin-right: 4px;
+        }
+
+        .expense-minus {
+            color: #FFFFFF;
+            font-weight: 700;
+            margin-right: 4px;
+        }
+
+        .transaction-comment {
+            color: #FFFFFF;
+            font-size: 16px;
+            font-weight: 400;
+            margin-top: 8px;
+            padding: 0;
+            line-height: 1.4;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            width: 100%;
+        }
+
+        .message-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            overflow: visible;
+        }
+
+        .message-wrapper:not(.app-wrapper) {
+            justify-content: flex-end;
+            margin-left: auto;
+        }
+
+        .message-wrapper.app-wrapper {
+            justify-content: flex-start;
+        }
+
+    </style>
+  <script type="module" crossorigin src="/app/history-detail.js"></script>
+  <link rel="modulepreload" crossorigin href="/app/db.js">
+  <link rel="modulepreload" crossorigin href="/app/emoji.js">
+  <link rel="stylesheet" crossorigin href="/app/motion4.css">
+  <link rel="stylesheet" crossorigin href="/app/motion9.css">
+  <link rel="stylesheet" crossorigin href="/app/motion10.css">
+  <link rel="stylesheet" crossorigin href="/app/motion11.css">
+  <link rel="stylesheet" crossorigin href="/app/motion14.css">
+</head>
+<body class="history-detail">
+    <div class="container">
+        <!-- Первый хедер - стандартный -->
+        <div class="header">
+            <button type="button" class="back-button" aria-label="Назад в историю" onclick="goBack()">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M19 12H5M12 19L5 12L12 5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </button>
+            <div class="header-content">
+                <div class="header-title" id="headerTitle">Чат истории</div>
+                <div class="header-subtitle" id="headerSubtitle"></div>
+            </div>
+        </div>
+
+        <aside class="detail-desktop-context history-desktop-context" aria-label="Сведения о периоде" hidden>
+            <h2>Завершённый бюджет</h2>
+            <div class="history-context-primary" id="detailBudget" hidden>
+                <span>Исходный бюджет</span>
+                <strong id="detailBudgetAmount"></strong>
+            </div>
+            <div class="history-context-secondary" id="detailPeriod" hidden>
+                <span>Период</span>
+                <strong id="detailPeriodRange"></strong>
+            </div>
+            <p>История сохранена. Записи доступны для просмотра.</p>
+        </aside>
+
+        <!-- Второй хедер - с итогами периода -->
+        <button type="button" class="header-results" id="headerResults" disabled>
+            <span class="header-results-content">
+                <span class="header-results-title" id="headerResultsTitle">Итоги периода</span>
+                <span class="header-results-arrow" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M9 18L15 12L9 6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+            </span>
+        </button>
+
+        <!-- Блок сообщений -->
+        <div class="messages-container" id="messagesContainer"></div>
+        
+    </div>
+
+</body>
+</html>
