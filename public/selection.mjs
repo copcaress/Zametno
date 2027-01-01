@@ -198,7 +198,8 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
    const row=document.createElement('li'),text=document.createElement('div'),meta=document.createElement('span'),description=document.createElement('span');
    const label=document.createElement('label'),checkbox=document.createElement('input'),content=document.createElement('span');
    row.className='defect-row';row.dataset.defectId=item.packet.defectId;text.className='defect-row-text';meta.className='defect-row-meta';description.className='defect-row-description';
-   meta.textContent=item.packet.profile.width+' × '+item.packet.profile.height+' px'+(item.status==='sent'?' · Передан':item.status==='unknown'?' · Передача не подтверждена':'');
+   const measured=item.packet.affected.some(a=>a.rules.length>0);
+   meta.textContent=item.packet.profile.width+' × '+item.packet.profile.height+' px'+(!measured?' · Замечание вручную':'')+(item.status==='sent'?' · Передан':item.status==='unknown'?' · Передача не подтверждена':'');
    description.textContent=item.packet.description;
    label.className='defect-select';checkbox.type='checkbox';checkbox.checked=selectedDefects.has(item.packet.defectId);
    checkbox.disabled=!!active||submitting;checkbox.setAttribute('aria-label','Выбрать дефект '+(index+1));
@@ -340,10 +341,11 @@ export function sharing(panes,current,selectorFor,audit,evidence=()=>undefined){
    if(valid()){data=baseline.data;revoke()}else reset();
   }
   let delivered=false;
+  const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),5000);
   try{
-   const reply=await fetch('selection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nonce,data})});
+   const reply=await fetch('selection',{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({nonce,data})});
    delivered=reply.ok;
-  }catch{}
+  }catch{}finally{clearTimeout(timeout)}
   if(queued){
    submitting=false;queued.item.status=delivered?'sent':'unknown';
    selectedDefects.delete(queued.item.packet.defectId);
